@@ -23,6 +23,8 @@
 - **Live Weekly Airing Schedule** — 7-day release calendar with episode numbers, studios, scores, and countdowns in your local timezone.
 - **Manga, Manhwa, Manhua & Light Novel Hub** — Dedicated explorer for Japanese Manga, Korean Manhwa, Chinese Manhua, Light Novels, and One-Shots.
 - **Official Trailers & Licensed Streaming Links** — Watch official YouTube/Dailymotion trailers and jump straight to legal streaming platforms listed on AniList.
+- **Official Free Hindi Dub Detection** — Automatically displays a **Hindi Dub** tab when an official licensed Hindi dub (e.g. **Muse India** / **Muse Hindi Dub** on YouTube or AniList-listed Hindi links) is available, with direct ad-free YouTube playlist playback.
+- **Smart Playback Controls & Local Resume** — Includes **Auto-Play**, **Auto-Next**, `-10s` / `+10s` seek, live playback timer, local **Resume from last position** (`localStorage`), and responsive **Fullscreen** with automatic landscape rotation on supported mobile & tablet browsers (for local video files and official embeds).
 - **Ultra-Responsive & Zero-Lag Touch UI** — Designed for phones, tablets, and desktops with `touch-action: manipulation`, swipeable Hero Carousel, thumb-friendly mobile bottom navigation bar, and lightweight hardware-accelerated transitions.
 
 ---
@@ -40,6 +42,8 @@ overanime/
 │   ├── lib/
 │   │   ├── anilistClient.ts       # Batched & cached AniList GraphQL client
 │   │   ├── auth.ts                # Local browser authentication & profile manager
+│   │   ├── hindiDub.ts            # Official Hindi dub detector (AniList + Muse India)
+│   │   ├── playbackProgress.ts    # Local resume timestamp manager
 │   │   ├── storage.ts             # Per-profile watchlist, tracker, history & backup
 │   │   └── toast.ts               # Lightweight toast notifications
 │   ├── pages/                     # Home, Manga, Discover, Schedule, Detail, Watch, Watchlist, API Credits
