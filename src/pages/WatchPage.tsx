@@ -1,17 +1,21 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
+  AlertCircle,
   Check,
   ChevronLeft,
   ChevronRight,
   Database,
   ExternalLink,
+  FastForward,
   Film,
   FolderOpen,
   Play,
   PlayCircle,
+  RefreshCw,
   Search,
   ShieldCheck,
+  SkipForward,
   Tv,
 } from 'lucide-react';
 import {
@@ -33,10 +37,33 @@ import {
 } from '../lib/storage';
 import { showToast } from '../lib/toast';
 import { SITE_URL, useSeo } from '../lib/seo';
+import {
+  buildEmbedUrl,
+  parseEmbedMessage,
+  type EmbedSource,
+  type EmbedTrack,
+} from '../lib/embedAdapter';
+import { useDisplayMode } from '../lib/displayMode';
 import { NotFoundPage } from './NotFoundPage';
 import type { AniListMediaDetail } from '../types/anilist';
 
-type PlayerMode = 'trailer' | 'platforms' | 'local';
+type PlayerMode = 'stream' | 'trailer' | 'platforms' | 'local';
+
+const STREAM_PREFS_KEY = 'oa_stream_prefs_v1';
+
+function readStreamPrefs(): { autoSkip: boolean; autoNext: boolean } {
+  try {
+    const raw = localStorage.getItem(STREAM_PREFS_KEY);
+    if (!raw) return { autoSkip: true, autoNext: true };
+    const parsed = JSON.parse(raw) as Partial<{ autoSkip: boolean; autoNext: boolean }>;
+    return {
+      autoSkip: parsed.autoSkip !== false,
+      autoNext: parsed.autoNext !== false,
+    };
+  } catch {
+    return { autoSkip: true, autoNext: true };
+  }
+}
 
 export const WatchPage: React.FC = () => {
   const { slug = '' } = useParams();
@@ -44,12 +71,30 @@ export const WatchPage: React.FC = () => {
   const navigate = useNavigate();
   useBrowserLibrary();
 
+  const streamAccess = useDisplayMode();
+  const streamEnabled = streamAccess.enabled;
+
   const epNum = Math.max(1, Number(searchParams.get('ep') || '1'));
-  const lang = (searchParams.get('language') === 'dub' ? 'dub' : 'sub') as 'sub' | 'dub';
+  const rawLang = searchParams.get('language');
+  const track: EmbedTrack =
+    rawLang === 'dub'
+      ? 'dub'
+      : rawLang === 'hsub' && streamEnabled
+        ? 'hsub'
+        : rawLang === 'sub'
+          ? 'sub'
+          : streamEnabled
+            ? streamAccess.defaultTrack
+            : 'sub';
+  const lang: 'sub' | 'dub' = track === 'dub' ? 'dub' : 'sub';
 
   const [detail, setDetail] = useState<AniListMediaDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [mode, setMode] = useState<PlayerMode>('trailer');
+  const [mode, setMode] = useState<PlayerMode>(() => (streamEnabled ? 'stream' : 'trailer'));
+  const [streamSource, setStreamSource] = useState<EmbedSource>(() => streamAccess.defaultSource);
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const [streamError, setStreamError] = useState<string | null>(null);
+  const [streamPrefs, setStreamPrefs] = useState(() => readStreamPrefs());
   const [epSearch, setEpSearch] = useState('');
   const [rangeIndex, setRangeIndex] = useState(0);
 
@@ -143,7 +188,93 @@ export const WatchPage: React.FC = () => {
     12
   );
 
-  // Auto-select platforms if no trailer exists when loading completes
+  const activeStreamId =
+    streamSource === 'mal' && detail?.idMal ? detail.idMal : detail?.id ?? null;
+  const effectiveSource: EmbedSource =
+    streamSource === 'mal' && detail?.idMal ? 'mal' : 'anilist';
+
+  const zokoEmbedUrl = useMemo(() => {
+    if (!streamEnabled || !activeStreamId) return null;
+    return buildEmbedUrl({
+      source: effectiveSource,
+      id: activeStreamId,
+      episode: epNum,
+      track,
+      color: '38bdf8',
+      autoplay: false,
+      autoSkip: streamPrefs.autoSkip,
+      autoNext: streamPrefs.autoNext,
+    });
+  }, [
+    streamEnabled,
+    activeStreamId,
+    effectiveSource,
+    epNum,
+    track,
+    streamPrefs.autoSkip,
+    streamPrefs.autoNext,
+  ]);
+
+  // If streaming access is disabled while on stream mode, fall back cleanly to trailer/platforms
+  useEffect(() => {
+    if (!streamEnabled && mode === 'stream') {
+      setMode('trailer');
+    } else if (streamEnabled && mode === 'trailer') {
+      setMode('stream');
+    }
+  }, [streamEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Reset stream source & error when switching anime/episode/track
+  useEffect(() => {
+    setStreamError(null);
+  }, [slug, epNum, track, streamSource, reloadNonce]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STREAM_PREFS_KEY, JSON.stringify(streamPrefs));
+    } catch {
+      // ignore storage errors
+    }
+  }, [streamPrefs]);
+
+  // Listen to ZokoAnime player postMessage events (origin-verified)
+  useEffect(() => {
+    if (!streamEnabled || mode !== 'stream' || !detail) return;
+    const onMessage = (event: MessageEvent) => {
+      const msg = parseEmbedMessage(event);
+      if (!msg) return;
+      const evtType = String(msg.type || msg.event || '').toLowerCase();
+
+      if (evtType === 'complete' || evtType === 'ended') {
+        const currentEntry = getWatchlistEntry(detail.id, 'anime');
+        const isCompleted = detail.episodes ? epNum >= detail.episodes : false;
+        upsertWatchlistItem({
+          id: detail.id,
+          mediaType: 'anime',
+          title: getDisplayTitle(detail.title),
+          poster: getPosterImage(detail),
+          format: detail.format || 'TV',
+          year: getMediaYear(detail),
+          score: getScoreText(detail),
+          totalUnits: detail.episodes ?? null,
+          status: isCompleted ? 'completed' : 'watching',
+          progress: Math.max(currentEntry?.progress ?? 0, epNum),
+          favorite: currentEntry?.favorite ?? false,
+        });
+        if (streamPrefs.autoNext && epNum < totalEpisodes) {
+          setSearchParams({ ep: String(epNum + 1), language: track });
+          showToast(`Auto-playing Episode ${epNum + 1}`, 'success');
+        }
+      } else if (evtType === 'error') {
+        setStreamError('Stream failed to load on this source or track. Try switching source/track or reload.');
+      }
+    };
+
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [streamEnabled, mode, detail, epNum, totalEpisodes, track, streamPrefs.autoNext, setSearchParams]);
+
+  // Auto-select platforms if no trailer exists when user explicitly picks trailer
   useEffect(() => {
     if (!loading && detail && !embedSrc && mode === 'trailer') {
       setMode('platforms');
@@ -168,12 +299,14 @@ export const WatchPage: React.FC = () => {
   }, [totalEpisodes]);
 
   const setEpisode = (nextEp: number) => {
-    setSearchParams({ ep: String(nextEp), language: lang });
-    if (embedSrc) setMode('trailer');
+    setSearchParams({ ep: String(nextEp), language: streamEnabled ? track : lang });
+    if (mode !== 'local') {
+      setMode(streamEnabled ? 'stream' : embedSrc ? 'trailer' : 'platforms');
+    }
   };
 
-  const setLanguage = (nextLang: 'sub' | 'dub') => {
-    setSearchParams({ ep: String(epNum), language: nextLang });
+  const setTrack = (nextTrack: EmbedTrack) => {
+    setSearchParams({ ep: String(epNum), language: nextTrack });
   };
 
   const handlePickLocalFile = (file?: File | null) => {
@@ -250,7 +383,7 @@ export const WatchPage: React.FC = () => {
               <div className="flex items-center gap-2 text-xs text-zinc-400">
                 <span className="h-2 w-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]" />
                 <span className="uppercase tracking-wider text-sky-300 font-semibold">
-                  EPISODE {epNum} OF {totalEpisodes} • {lang.toUpperCase()}
+                  EPISODE {epNum} OF {totalEpisodes} • {track.toUpperCase()}
                 </span>
               </div>
             </div>
@@ -278,6 +411,21 @@ export const WatchPage: React.FC = () => {
 
         {/* Mode Tabs */}
         <div className="flex flex-wrap items-center gap-2">
+          {streamEnabled && (
+            <button
+              type="button"
+              onClick={() => setMode('stream')}
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold cursor-pointer transition ${
+                mode === 'stream'
+                  ? 'bg-sky-400 text-zinc-950 shadow-[0_0_20px_rgba(56,189,248,0.35)]'
+                  : 'bg-white/[0.06] text-zinc-300 hover:bg-white/15 hover:text-white'
+              }`}
+            >
+              <Play className="h-3.5 w-3.5 fill-current" />
+              Stream
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setMode('trailer')}
@@ -288,7 +436,7 @@ export const WatchPage: React.FC = () => {
             }`}
           >
             <Film className="h-3.5 w-3.5" />
-            Player
+            {streamEnabled ? 'Trailer' : 'Player'}
           </button>
 
           <button
@@ -309,7 +457,7 @@ export const WatchPage: React.FC = () => {
             onClick={() => setMode('local')}
             className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold cursor-pointer transition ${
               mode === 'local'
-                ? 'bg-sky-400 text-zinc-950'
+                ? 'bg-white text-zinc-950'
                 : 'bg-white/[0.06] text-zinc-300 hover:bg-white/15 hover:text-white'
             }`}
           >
@@ -392,6 +540,46 @@ export const WatchPage: React.FC = () => {
                     </div>
                   </div>
                 )
+              ) : streamEnabled && mode === 'stream' && zokoEmbedUrl ? (
+                <>
+                  <iframe
+                    key={`${effectiveSource}-${activeStreamId}-${epNum}-${track}-${reloadNonce}`}
+                    src={zokoEmbedUrl}
+                    title={`${title} — Episode ${epNum} (${track.toUpperCase()})`}
+                    allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                    allowFullScreen
+                    referrerPolicy="origin"
+                    className="h-full w-full border-0 bg-black"
+                  />
+                  {streamError && (
+                    <div className="absolute inset-x-3 bottom-3 z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/35 bg-[#0b0b12]/95 px-4 py-2.5 text-xs text-amber-200 backdrop-blur-md">
+                      <span className="flex items-center gap-2">
+                        <AlertCircle className="h-4 w-4 shrink-0 text-amber-400" />
+                        {streamError}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {detail?.idMal && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setStreamSource((s) => (s === 'anilist' ? 'mal' : 'anilist'))
+                            }
+                            className="glass-btn px-2.5 py-1 text-[11px] cursor-pointer"
+                          >
+                            Switch to {effectiveSource === 'anilist' ? 'MAL' : 'AniList'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setReloadNonce((n) => n + 1)}
+                          className="glass-btn px-2.5 py-1 text-[11px] cursor-pointer"
+                        >
+                          Reload
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
               ) : mode === 'trailer' && embedSrc ? (
                 <iframe
                   key={`${detail?.id}-${epNum}-${lang}`}
@@ -505,33 +693,62 @@ export const WatchPage: React.FC = () => {
                 Prev
               </button>
 
-              <div className="relative grid grid-cols-2 rounded-full border border-white/15 bg-black/50 p-1 w-36">
-                <div
-                  aria-hidden="true"
-                  className="watch-seg-thumb absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full"
-                  style={{
-                    transform: lang === 'dub' ? 'translateX(100%)' : 'translateX(0%)',
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => setLanguage('sub')}
-                  className={`relative z-10 py-1 text-xs font-semibold uppercase cursor-pointer ${
-                    lang === 'sub' ? 'text-sky-100' : 'text-zinc-400 hover:text-white'
-                  }`}
-                >
-                  SUB
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLanguage('dub')}
-                  className={`relative z-10 py-1 text-xs font-semibold uppercase cursor-pointer ${
-                    lang === 'dub' ? 'text-sky-100' : 'text-zinc-400 hover:text-white'
-                  }`}
-                >
-                  DUB
-                </button>
-              </div>
+              {streamEnabled ? (
+                <div className="relative grid grid-cols-3 rounded-full border border-white/15 bg-black/50 p-1 w-52">
+                  <div
+                    aria-hidden="true"
+                    className="watch-seg-thumb absolute top-1 bottom-1 left-1 w-[calc(33.333%-2.66px)] rounded-full"
+                    style={{
+                      transform:
+                        track === 'dub'
+                          ? 'translateX(200%)'
+                          : track === 'hsub'
+                            ? 'translateX(100%)'
+                            : 'translateX(0%)',
+                    }}
+                  />
+                  {(['sub', 'hsub', 'dub'] as EmbedTrack[]).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setTrack(t)}
+                      className={`relative z-10 py-1 text-[11px] font-semibold uppercase cursor-pointer ${
+                        track === t ? 'text-sky-100' : 'text-zinc-400 hover:text-white'
+                      }`}
+                    >
+                      {t === 'hsub' ? 'H-SUB' : t.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="relative grid grid-cols-2 rounded-full border border-white/15 bg-black/50 p-1 w-36">
+                  <div
+                    aria-hidden="true"
+                    className="watch-seg-thumb absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full"
+                    style={{
+                      transform: lang === 'dub' ? 'translateX(100%)' : 'translateX(0%)',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setTrack('sub')}
+                    className={`relative z-10 py-1 text-xs font-semibold uppercase cursor-pointer ${
+                      lang === 'sub' ? 'text-sky-100' : 'text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    SUB
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTrack('dub')}
+                    className={`relative z-10 py-1 text-xs font-semibold uppercase cursor-pointer ${
+                      lang === 'dub' ? 'text-sky-100' : 'text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    DUB
+                  </button>
+                </div>
+              )}
 
               <button
                 type="button"
@@ -543,6 +760,81 @@ export const WatchPage: React.FC = () => {
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
+
+            {/* Stream Options Bar */}
+            {streamEnabled && mode === 'stream' && detail && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#0b0b12]/80 px-4 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] uppercase tracking-wider text-zinc-400 mr-1">
+                    ID Source:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setStreamSource('anilist')}
+                    className={`rounded-full px-3 py-1 font-semibold cursor-pointer transition ${
+                      effectiveSource === 'anilist'
+                        ? 'bg-sky-400/20 text-sky-200 border border-sky-400/40'
+                        : 'bg-white/[0.04] text-zinc-400 border border-white/10 hover:text-white'
+                    }`}
+                  >
+                    AniList #{detail.id}
+                  </button>
+                  {detail.idMal && (
+                    <button
+                      type="button"
+                      onClick={() => setStreamSource('mal')}
+                      className={`rounded-full px-3 py-1 font-semibold cursor-pointer transition ${
+                        effectiveSource === 'mal'
+                          ? 'bg-sky-400/20 text-sky-200 border border-sky-400/40'
+                          : 'bg-white/[0.04] text-zinc-400 border border-white/10 hover:text-white'
+                      }`}
+                    >
+                      MAL #{detail.idMal}
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setStreamPrefs((p) => ({ ...p, autoSkip: !p.autoSkip }))
+                    }
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-semibold cursor-pointer border transition ${
+                      streamPrefs.autoSkip
+                        ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+                        : 'border-white/10 bg-white/[0.04] text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    <FastForward className="h-3.5 w-3.5" />
+                    Auto-Skip {streamPrefs.autoSkip ? 'ON' : 'OFF'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setStreamPrefs((p) => ({ ...p, autoNext: !p.autoNext }))
+                    }
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-semibold cursor-pointer border transition ${
+                      streamPrefs.autoNext
+                        ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+                        : 'border-white/10 bg-white/[0.04] text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    <SkipForward className="h-3.5 w-3.5" />
+                    Auto-Next {streamPrefs.autoNext ? 'ON' : 'OFF'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReloadNonce((n) => n + 1)}
+                    aria-label="Reload player"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-semibold text-zinc-300 hover:bg-white/10 hover:text-white cursor-pointer transition"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Reload
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Related Seasons Quick-Switcher */}
             {seasonRelations.length > 0 && (

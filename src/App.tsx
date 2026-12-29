@@ -49,6 +49,9 @@ const WatchlistPage = lazy(() =>
 const DataCreditsPage = lazy(() =>
   import('./pages/DataCreditsPage').then((m) => ({ default: m.DataCreditsPage }))
 );
+const DisplayPrefsPage = lazy(() =>
+  import('./pages/DisplayPrefsPage').then((m) => ({ default: m.DisplayPrefsPage }))
+);
 const NotFoundPage = lazy(() =>
   import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
 );
@@ -124,6 +127,7 @@ export function App() {
                   element={<WatchlistPage onOpenAuth={() => setAuthOpen(true)} />}
                 />
                 <Route path="/data" element={<DataCreditsPage />} />
+                <Route path="/master" element={<DisplayPrefsPage />} />
                 <Route path="*" element={<NotFoundPage onOpenSearch={() => setSearchOpen(true)} />} />
               </Routes>
             </Suspense>
