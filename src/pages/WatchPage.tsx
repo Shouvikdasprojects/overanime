@@ -50,7 +50,10 @@ import {
 import { useDisplayMode } from '../lib/displayMode';
 import {
   buildYouTubePlaylistEmbedUrl,
+  buildYouTubeVideoEmbedUrl,
   getAvailableHindiDubs,
+  loadOfficialYtIndex,
+  type OfficialYtIndex,
 } from '../lib/hindiDub';
 import {
   clearResumeSeconds,
@@ -126,6 +129,17 @@ export const WatchPage: React.FC = () => {
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const [epSearch, setEpSearch] = useState('');
   const [rangeIndex, setRangeIndex] = useState(0);
+  const [officialYt, setOfficialYt] = useState<OfficialYtIndex | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    loadOfficialYtIndex().then((idx) => {
+      if (alive) setOfficialYt(idx);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // Local device video player state (100% private, never uploaded)
   const [localVideoUrl, setLocalVideoUrl] = useState<string | null>(null);
@@ -349,14 +363,23 @@ export const WatchPage: React.FC = () => {
     return () => window.removeEventListener('message', onMessage);
   }, [streamEnabled, mode, detail, epNum, totalEpisodes, track, streamPrefs.autoNext, setSearchParams]);
 
-  const hindiDubs = useMemo(() => getAvailableHindiDubs(detail), [detail]);
-  const primaryHindiEmbed = hindiDubs.find((h) => h.youtubePlaylistId) || null;
-  const hindiEmbedSrc = primaryHindiEmbed?.youtubePlaylistId
-    ? buildYouTubePlaylistEmbedUrl(primaryHindiEmbed.youtubePlaylistId, epNum, {
-        autoplay: streamPrefs.autoPlay,
+  const hindiDubs = useMemo(
+    () => getAvailableHindiDubs(detail, officialYt, epNum),
+    [detail, officialYt, epNum]
+  );
+  const primaryHindiEmbed =
+    hindiDubs.find((h) => h.youtubeVideoId || h.youtubePlaylistId) || null;
+  const hindiEmbedSrc = primaryHindiEmbed?.youtubeVideoId
+    ? buildYouTubeVideoEmbedUrl(primaryHindiEmbed.youtubeVideoId, {
+        autoplay: true,
         startSeconds: resumeStartSeconds,
       })
-    : null;
+    : primaryHindiEmbed?.youtubePlaylistId
+      ? buildYouTubePlaylistEmbedUrl(primaryHindiEmbed.youtubePlaylistId, epNum, {
+          autoplay: true,
+          startSeconds: resumeStartSeconds,
+        })
+      : null;
 
   // If user switches to an anime without Hindi dub while on hindi tab, fall back cleanly
   useEffect(() => {

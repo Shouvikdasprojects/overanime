@@ -1,0 +1,37 @@
+name: Sync Official YouTube Anime Releases
+
+on:
+  schedule:
+    # Runs every 6 hours automatically
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Fetch Muse India, Muse Asia & Ani-One Asia RSS feeds
+        run: node scripts/sync-official-youtube.mjs
+
+      - name: Commit updated official-youtube.json if changed
+        run: |
+          if [ -n "$(git status --porcelain public/data/official-youtube.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add public/data/official-youtube.json
+            git commit -m "chore: auto-sync official Muse India / Asia / Ani-One releases"
+            git push
+          else
+            echo "No new releases to commit."
+          fi

@@ -1,17 +1,59 @@
 import type { AniListMediaDetail } from '../types/anilist';
+import { slugify } from './anilistClient';
 
 export interface HindiDubEntry {
   id: string;
   label: string;
-  source: 'Muse India' | 'Ani-One India' | 'Official Link';
+  source: 'Muse India' | 'Muse Asia' | 'Ani-One India' | 'Official Link';
   url: string;
   youtubePlaylistId?: string;
+  youtubeVideoId?: string;
   verified: boolean;
+}
+
+export interface OfficialYtEpisode {
+  videoId: string;
+  channel: string;
+  title: string;
+  published: string;
+}
+
+export interface OfficialYtIndex {
+  updatedAt?: string;
+  items?: Record<string, Partial<Record<'hindi' | 'dub' | 'sub', Record<string, OfficialYtEpisode>>>>;
+}
+
+let officialYtCache: OfficialYtIndex | null = null;
+let officialYtPromise: Promise<OfficialYtIndex> | null = null;
+
+/**
+ * Loads the GitHub Actions auto-synced official YouTube index (`public/data/official-youtube.json`).
+ * Cached in memory so subsequent page switches are instant (0 extra network calls).
+ */
+export async function loadOfficialYtIndex(): Promise<OfficialYtIndex> {
+  if (officialYtCache) return officialYtCache;
+  if (officialYtPromise) return officialYtPromise;
+
+  officialYtPromise = (async () => {
+    try {
+      const res = await fetch(`${import.meta.env.BASE_URL}data/official-youtube.json`);
+      if (!res.ok) return { items: {} };
+      const data = (await res.json()) as OfficialYtIndex;
+      officialYtCache = data;
+      return data;
+    } catch {
+      return { items: {} };
+    } finally {
+      officialYtPromise = null;
+    }
+  })();
+
+  return officialYtPromise;
 }
 
 /**
  * Verified official free YouTube Hindi dub playlists keyed by AniList media ID.
- * Add more verified AniList ID -> YouTube playlist ID mappings here anytime.
+ * Auto-synced episodes from `public/data/official-youtube.json` merge seamlessly on top.
  */
 const VERIFIED_HINDI_PLAYLISTS: Record<
   number,
@@ -47,6 +89,10 @@ export function buildYouTubePlaylistEmbedUrl(
     list: playlistId,
     index: String(index),
     rel: '0',
+    modestbranding: '1',
+    playsinline: '1',
+    iv_load_policy: '3',
+    color: 'white',
     autoplay: options?.autoplay ? '1' : '0',
   });
   if (options?.startSeconds && options.startSeconds >= 5) {
@@ -55,12 +101,36 @@ export function buildYouTubePlaylistEmbedUrl(
   return `https://www.youtube.com/embed/videoseries?${params.toString()}`;
 }
 
+export function buildYouTubeVideoEmbedUrl(
+  videoId: string,
+  options?: { autoplay?: boolean; startSeconds?: number }
+): string {
+  const params = new URLSearchParams({
+    rel: '0',
+    modestbranding: '1',
+    playsinline: '1',
+    iv_load_policy: '3',
+    color: 'white',
+    autoplay: options?.autoplay ? '1' : '0',
+  });
+  if (options?.startSeconds && options.startSeconds >= 5) {
+    params.set('start', String(Math.floor(options.startSeconds)));
+  }
+  return `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?${params.toString()}`;
+}
+
 /**
- * Detects official Hindi dub availability for the given anime/season.
- * Returns an empty array when no verified Hindi dub source is available,
- * so the UI can hide the Hindi Dub button automatically.
+ * Detects official Hindi dub availability for the given anime/season/episode.
+ * Merges:
+ *  1. Verified Hindi dub playlists
+ *  2. Auto-synced Muse India / Muse Asia / Ani-One Asia episodes (`official-youtube.json`)
+ *  3. Dynamic AniList `externalLinks`
  */
-export function getAvailableHindiDubs(detail: AniListMediaDetail | null): HindiDubEntry[] {
+export function getAvailableHindiDubs(
+  detail: AniListMediaDetail | null,
+  officialYt?: OfficialYtIndex | null,
+  episode = 1
+): HindiDubEntry[] {
   if (!detail) return [];
 
   const results: HindiDubEntry[] = [];
@@ -81,7 +151,43 @@ export function getAvailableHindiDubs(detail: AniListMediaDetail | null): HindiD
     });
   }
 
-  // 2. Dynamic detection from AniList externalLinks (language / notes / site / url)
+  // 2. Auto-synced official YouTube episodes from GitHub Actions (`public/data/official-youtube.json`)
+  if (officialYt?.items) {
+    const candidates = [
+      slugify(detail.title.english),
+      slugify(detail.title.romaji),
+      slugify(detail.title.userPreferred),
+    ].filter((s) => s && s !== 'untitled');
+
+    for (const key of candidates) {
+      const epMap = officialYt.items[key]?.hindi;
+      if (!epMap) continue;
+      const matched = epMap[String(episode)] || Object.values(epMap)[0];
+      if (!matched?.videoId) continue;
+      const url = `https://www.youtube.com/watch?v=${matched.videoId}`;
+      if (seenUrls.has(url)) continue;
+      seenUrls.add(url);
+
+      const src: HindiDubEntry['source'] =
+        matched.channel === 'Muse Asia'
+          ? 'Muse Asia'
+          : matched.channel === 'Ani-One Asia'
+            ? 'Ani-One India'
+            : 'Muse India';
+
+      results.push({
+        id: `yt-sync-${matched.videoId}`,
+        label: `${matched.channel} • Hindi Dub`,
+        source: src,
+        url,
+        youtubeVideoId: matched.videoId,
+        verified: true,
+      });
+      break;
+    }
+  }
+
+  // 3. Dynamic detection from AniList externalLinks (language / notes / site / url)
   for (const link of detail.externalLinks || []) {
     if (!link?.url || seenUrls.has(link.url)) continue;
 
