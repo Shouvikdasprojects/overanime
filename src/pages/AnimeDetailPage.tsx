@@ -233,7 +233,30 @@ export const AnimeDetailPage: React.FC = () => {
         <div className="absolute inset-0 bg-gradient-to-r from-[#050507]/95 via-[#050507]/60 to-transparent" />
 
         <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-7 items-end">
-          <div className="lg:col-span-8 space-y-4">
+          {/* High-Quality Portrait Poster */}
+          <div className="hidden sm:block lg:col-span-3 xl:col-span-2">
+            <div className="overflow-hidden rounded-3xl border border-white/20 bg-zinc-900 shadow-[0_24px_60px_rgba(0,0,0,0.75)] aspect-[2/3] max-w-[220px]">
+              <img
+                src={poster}
+                alt={title}
+                loading="eager"
+                decoding="async"
+                className="h-full w-full object-cover"
+              />
+            </div>
+          </div>
+
+          <div className="lg:col-span-6 xl:col-span-7 space-y-4">
+            {/* Mobile Portrait Poster + Title */}
+            <div className="sm:hidden w-[132px] overflow-hidden rounded-2xl border border-white/20 bg-zinc-900 shadow-2xl aspect-[2/3]">
+              <img
+                src={poster}
+                alt={title}
+                loading="eager"
+                decoding="async"
+                className="h-full w-full object-cover"
+              />
+            </div>
             {/* Genre Pills */}
             <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-200">
               {(detail.genres || []).slice(0, 5).map((g) => (
@@ -367,7 +390,7 @@ export const AnimeDetailPage: React.FC = () => {
           </div>
 
           {/* Metadata Glass Box */}
-          <div className="lg:col-span-4">
+          <div className="lg:col-span-3 xl:col-span-3">
             <div className="glass-surface rounded-3xl p-5 grid grid-cols-2 gap-4 text-xs sm:text-sm">
               <div>
                 <p className="text-zinc-400 text-xs uppercase tracking-wider">Status</p>

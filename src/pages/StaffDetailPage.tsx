@@ -274,7 +274,7 @@ export const StaffDetailPage: React.FC = () => {
           <section className="space-y-4">
             <h2 className="font-heading text-2xl sm:text-3xl text-white flex items-center gap-2">
               <Mic2 className="h-5 w-5 text-sky-400" />
-              Voice Acting Roles ({roles.length})
+              Voiced Characters ({roles.length})
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {roles.map((edge, idx) => {
@@ -282,49 +282,69 @@ export const StaffDetailPage: React.FC = () => {
                 return (
                   <div
                     key={edge.id ?? idx}
-                    className="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#0b0b12] p-2.5"
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0b0b12] p-2.5 hover:border-sky-400/35 transition"
                   >
+                    {c ? (
+                      <Link
+                        to={getCharacterHref(c)}
+                        className="flex items-center gap-3 min-w-0 flex-1 group"
+                      >
+                        {c.image?.large || c.image?.medium ? (
+                          <img
+                            src={c.image.large || c.image.medium || ''}
+                            alt={c.name.full || 'Character'}
+                            loading="lazy"
+                            className="h-16 w-12 rounded-xl object-cover shrink-0"
+                          />
+                        ) : (
+                          <div className="h-16 w-12 rounded-xl bg-zinc-800 shrink-0" />
+                        )}
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="text-sm font-semibold text-white truncate group-hover:text-sky-300 transition-colors">
+                            {c.name.full}
+                          </p>
+                          <p className="text-[11px] text-sky-300/80 uppercase tracking-wide">
+                            {edge.characterRole || 'Character'}
+                          </p>
+                          <p className="text-[11px] text-zinc-400 truncate">
+                            {getDisplayTitle(edge.node.title)}
+                          </p>
+                        </div>
+                      </Link>
+                    ) : (
+                      <Link
+                        to={getMediaHref(edge.node)}
+                        className="flex items-center gap-3 min-w-0 flex-1 group"
+                      >
+                        <img
+                          src={getPosterImage(edge.node)}
+                          alt={getDisplayTitle(edge.node.title)}
+                          loading="lazy"
+                          className="h-16 w-12 rounded-xl object-cover shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-white truncate group-hover:text-sky-300">
+                            {getDisplayTitle(edge.node.title)}
+                          </p>
+                          <p className="text-[11px] text-zinc-400 uppercase">
+                            {edge.characterRole || 'ROLE'}
+                          </p>
+                        </div>
+                      </Link>
+                    )}
+
                     <Link
                       to={getMediaHref(edge.node)}
-                      className="flex items-center gap-2.5 min-w-0 flex-1 group"
+                      title={getDisplayTitle(edge.node.title)}
+                      className="shrink-0 overflow-hidden rounded-lg border border-white/10 hover:border-sky-400/50 transition"
                     >
                       <img
                         src={getPosterImage(edge.node)}
                         alt={getDisplayTitle(edge.node.title)}
                         loading="lazy"
-                        className="h-16 w-11 rounded-lg object-cover shrink-0"
+                        className="h-14 w-10 object-cover"
                       />
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-white truncate group-hover:text-sky-300">
-                          {getDisplayTitle(edge.node.title)}
-                        </p>
-                        <p className="text-[10px] text-zinc-400 uppercase">
-                          {edge.characterRole || 'ROLE'}
-                        </p>
-                      </div>
                     </Link>
-
-                    {c && (
-                      <Link
-                        to={getCharacterHref(c)}
-                        className="flex items-center gap-2 min-w-0 text-right group"
-                      >
-                        <div className="min-w-0 hidden sm:block">
-                          <p className="text-xs font-medium text-sky-200 truncate group-hover:text-white">
-                            {c.name.full}
-                          </p>
-                          <p className="text-[10px] text-zinc-500">Character</p>
-                        </div>
-                        {c.image?.medium && (
-                          <img
-                            src={c.image.medium}
-                            alt={c.name.full || 'Character'}
-                            loading="lazy"
-                            className="h-14 w-10 rounded-lg object-cover shrink-0"
-                          />
-                        )}
-                      </Link>
-                    )}
                   </div>
                 );
               })}
