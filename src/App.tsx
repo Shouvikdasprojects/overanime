@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Navbar } from './components/Navbar';
 import { SearchModal } from './components/SearchModal';
@@ -48,6 +48,9 @@ const WatchlistPage = lazy(() =>
 );
 const DataCreditsPage = lazy(() =>
   import('./pages/DataCreditsPage').then((m) => ({ default: m.DataCreditsPage }))
+);
+const NotFoundPage = lazy(() =>
+  import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
 );
 
 function RouteSkeleton() {
@@ -121,7 +124,7 @@ export function App() {
                   element={<WatchlistPage onOpenAuth={() => setAuthOpen(true)} />}
                 />
                 <Route path="/data" element={<DataCreditsPage />} />
-                <Route path="*" element={<Navigate to="/anime" replace />} />
+                <Route path="*" element={<NotFoundPage onOpenSearch={() => setSearchOpen(true)} />} />
               </Routes>
             </Suspense>
           </main>

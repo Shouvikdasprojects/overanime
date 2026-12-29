@@ -497,6 +497,50 @@
 }
 
 /* =========================================================
+   404 ANIMATED ANIME POSTER WALL
+========================================================= */
+@keyframes float-wall-up {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, -50%, 0);
+  }
+}
+
+@keyframes float-wall-down {
+  0% {
+    transform: translate3d(0, -50%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.poster-wall-up {
+  animation: float-wall-up 34s linear infinite;
+  will-change: transform;
+}
+
+.poster-wall-down {
+  animation: float-wall-down 38s linear infinite;
+  will-change: transform;
+}
+
+@keyframes float-bob {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+.animate-float-bob {
+  animation: float-bob 4.5s ease-in-out infinite;
+}
+
+/* =========================================================
    ACCESSIBILITY: REDUCED MOTION
 ========================================================= */
 @media (prefers-reduced-motion: reduce) {
