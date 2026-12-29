@@ -7,7 +7,6 @@ import {
   Compass,
   Dices,
   Film,
-  LayoutGrid,
   LogIn,
   Newspaper,
   Search,
@@ -58,7 +57,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSearch, onOpenAuth }) => {
   const isNewsActive = location.pathname.startsWith('/news');
   const isMangaActive = location.pathname.startsWith('/manga');
   const isWatchlistActive = location.pathname.startsWith('/watchlist');
-  const isGenresActive = location.pathname.startsWith('/genres');
 
   const handleRandom = async () => {
     if (rolling) return;
@@ -173,18 +171,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSearch, onOpenAuth }) => {
                     {watchlist.length}
                   </span>
                 )}
-              </Link>
-
-              <Link
-                to="/genres"
-                className={`nav-chip inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium ${
-                  isGenresActive
-                    ? 'bg-white text-zinc-950 shadow-sm'
-                    : 'text-zinc-300 hover:text-white hover:bg-white/10'
-                }`}
-              >
-                <LayoutGrid className="h-4 w-4" />
-                Genres
               </Link>
             </div>
 
