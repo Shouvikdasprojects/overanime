@@ -26,6 +26,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://shouvikdasprojects.github.io/overanime/genres</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://shouvikdasprojects.github.io/overanime/catalog/trending</loc>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>

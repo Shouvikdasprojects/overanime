@@ -5,9 +5,9 @@ import {
   BookOpen,
   CalendarClock,
   Compass,
-  Database,
   Dices,
   Film,
+  LayoutGrid,
   LogIn,
   Newspaper,
   Search,
@@ -58,7 +58,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSearch, onOpenAuth }) => {
   const isNewsActive = location.pathname.startsWith('/news');
   const isMangaActive = location.pathname.startsWith('/manga');
   const isWatchlistActive = location.pathname.startsWith('/watchlist');
-  const isDataActive = location.pathname.startsWith('/data');
+  const isGenresActive = location.pathname.startsWith('/genres');
 
   const handleRandom = async () => {
     if (rolling) return;
@@ -176,15 +176,15 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSearch, onOpenAuth }) => {
               </Link>
 
               <Link
-                to="/data"
+                to="/genres"
                 className={`nav-chip inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium ${
-                  isDataActive
-                    ? 'bg-sky-400 text-zinc-950 shadow-sm font-semibold'
-                    : 'text-sky-300 hover:text-white hover:bg-sky-400/15'
+                  isGenresActive
+                    ? 'bg-white text-zinc-950 shadow-sm'
+                    : 'text-zinc-300 hover:text-white hover:bg-white/10'
                 }`}
               >
-                <Database className="h-4 w-4" />
-                API
+                <LayoutGrid className="h-4 w-4" />
+                Genres
               </Link>
             </div>
 

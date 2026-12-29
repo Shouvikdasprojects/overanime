@@ -34,6 +34,9 @@ const SchedulePage = lazy(() =>
 const NewsPage = lazy(() =>
   import('./pages/NewsPage').then((m) => ({ default: m.NewsPage }))
 );
+const GenresPage = lazy(() =>
+  import('./pages/GenresPage').then((m) => ({ default: m.GenresPage }))
+);
 const CharacterDetailPage = lazy(() =>
   import('./pages/CharacterDetailPage').then((m) => ({ default: m.CharacterDetailPage }))
 );
@@ -115,6 +118,7 @@ export function App() {
                 <Route path="/schedule" element={<SchedulePage />} />
                 <Route path="/news" element={<NewsPage />} />
                 <Route path="/news/:slug" element={<NewsPage />} />
+                <Route path="/genres" element={<GenresPage />} />
                 <Route path="/search" element={<SearchPage />} />
                 <Route
                   path="/watchlist"
