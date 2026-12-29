@@ -1,41 +1,60 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
   Database,
   ExternalLink,
-  FastForward,
-  RotateCcw,
+  Film,
+  FolderOpen,
+  Play,
+  PlayCircle,
   Search,
-  ShieldAlert,
+  ShieldCheck,
+  Tv,
 } from 'lucide-react';
 import {
   fetchMediaBySlugOrId,
   getBackdropImage,
   getDisplayTitle,
   getMediaHref,
+  getMediaYear,
   getPosterImage,
+  getScoreText,
   getTrailerEmbedUrl,
+  getWatchHref,
 } from '../lib/anilistClient';
-import { recordHistory } from '../lib/storage';
+import {
+  getWatchlistEntry,
+  recordHistory,
+  upsertWatchlistItem,
+  useBrowserLibrary,
+} from '../lib/storage';
+import { showToast } from '../lib/toast';
 import type { AniListMediaDetail } from '../types/anilist';
+
+type PlayerMode = 'trailer' | 'platforms' | 'local';
 
 export const WatchPage: React.FC = () => {
   const { slug = '' } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  useBrowserLibrary();
 
   const epNum = Math.max(1, Number(searchParams.get('ep') || '1'));
   const lang = (searchParams.get('language') === 'dub' ? 'dub' : 'sub') as 'sub' | 'dub';
 
   const [detail, setDetail] = useState<AniListMediaDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [stage, setStage] = useState<'trailer' | 'notice'>('trailer');
+  const [mode, setMode] = useState<PlayerMode>('trailer');
   const [epSearch, setEpSearch] = useState('');
   const [rangeIndex, setRangeIndex] = useState(0);
-  const [fallbackCountdown, setFallbackCountdown] = useState(5);
-  const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  // Local device video player state (100% private, never uploaded)
+  const [localVideoUrl, setLocalVideoUrl] = useState<string | null>(null);
+  const [localFileName, setLocalFileName] = useState<string>('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -59,9 +78,10 @@ export const WatchPage: React.FC = () => {
   }, [slug]);
 
   useEffect(() => {
-    setStage('trailer');
-    setFallbackCountdown(5);
-  }, [slug, epNum]);
+    return () => {
+      if (localVideoUrl) URL.revokeObjectURL(localVideoUrl);
+    };
+  }, [localVideoUrl]);
 
   useEffect(() => {
     if (!detail) return;
@@ -76,23 +96,19 @@ export const WatchPage: React.FC = () => {
     });
   }, [detail, epNum, lang]);
 
-  const embedSrc = detail ? getTrailerEmbedUrl(detail.trailer, true, false) : null;
+  const embedSrc = detail ? getTrailerEmbedUrl(detail.trailer, false, false) : null;
   const totalEpisodes = Math.max(
     detail?.episodes || 0,
     detail?.nextAiringEpisode ? detail.nextAiringEpisode.episode - 1 : 0,
     12
   );
 
-  // Fallback countdown when no trailer exists
+  // Auto-select platforms if no trailer exists when loading completes
   useEffect(() => {
-    if (stage !== 'trailer' || embedSrc || loading) return;
-    if (fallbackCountdown <= 0) {
-      setStage('notice');
-      return;
+    if (!loading && detail && !embedSrc && mode === 'trailer') {
+      setMode('platforms');
     }
-    const t = setTimeout(() => setFallbackCountdown((c) => c - 1), 1000);
-    return () => clearTimeout(t);
-  }, [stage, embedSrc, loading, fallbackCountdown]);
+  }, [loading, detail, embedSrc, mode]);
 
   const tileNumbers = useMemo(() => {
     const nums = Array.from({ length: totalEpisodes }, (_, i) => i + 1);
@@ -119,14 +135,59 @@ export const WatchPage: React.FC = () => {
     setSearchParams({ ep: String(epNum), language: nextLang });
   };
 
+  const handlePickLocalFile = (file?: File | null) => {
+    if (!file) return;
+    if (localVideoUrl) URL.revokeObjectURL(localVideoUrl);
+    const url = URL.createObjectURL(file);
+    setLocalVideoUrl(url);
+    setLocalFileName(file.name);
+    setMode('local');
+    showToast(`Playing local file: ${file.name}`, 'success');
+  };
+
+  const handleMarkWatched = () => {
+    if (!detail) return;
+    const entry = getWatchlistEntry(detail.id, 'anime');
+    const isCompleted = detail.episodes ? epNum >= detail.episodes : false;
+    upsertWatchlistItem({
+      id: detail.id,
+      mediaType: 'anime',
+      title: getDisplayTitle(detail.title),
+      poster: getPosterImage(detail),
+      format: detail.format || 'TV',
+      year: getMediaYear(detail),
+      score: getScoreText(detail),
+      totalUnits: detail.episodes ?? null,
+      status: isCompleted ? 'completed' : 'watching',
+      progress: Math.max(entry?.progress ?? 0, epNum),
+      favorite: entry?.favorite ?? false,
+    });
+    showToast(`Marked Episode ${epNum} as watched!`, 'success');
+  };
+
   const title = detail ? getDisplayTitle(detail.title) : 'Loading...';
   const backdrop = detail ? getBackdropImage(detail) : '';
+  const entry = detail ? getWatchlistEntry(detail.id, 'anime') : undefined;
+  const isEpWatched = (entry?.progress ?? 0) >= epNum;
+
   const licensedPlatforms = (detail?.externalLinks || []).filter(
-    (l) => l.type === 'STREAMING' || /crunchyroll|netflix|hidive|hulu|disney|amazon|youtube|bilibili/i.test(l.site)
+    (l) =>
+      l.type === 'STREAMING' ||
+      /crunchyroll|netflix|hidive|hulu|disney|amazon|youtube|bilibili|tubi|retrocrush|muse|ani-one/i.test(
+        l.site
+      )
   );
 
+  const seasonRelations = (detail?.relations?.edges || []).filter(
+    (r) =>
+      r.node.type === 'ANIME' &&
+      ['PREQUEL', 'SEQUEL', 'SIDE_STORY', 'SPIN_OFF'].includes(r.relationType || '')
+  );
+
+  const ytSearchBase = encodeURIComponent(`${title} ${lang === 'dub' ? 'English Dub' : 'Sub'}`);
+
   return (
-    <div className="min-h-screen bg-[#050507] pt-20 sm:pt-24 pb-16 px-3 sm:px-6 lg:px-8">
+    <div className="animate-page-enter min-h-screen bg-[#050507] pt-24 sm:pt-28 pb-16 px-3 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-[1440px] space-y-5">
         {/* Top Watch Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -150,15 +211,71 @@ export const WatchPage: React.FC = () => {
             </div>
           </div>
 
-          <Link to="/data" className="glass-btn px-3.5 py-2 text-xs text-sky-300">
-            <Database className="h-3.5 w-3.5" />
-            AniList API
-          </Link>
+          <div className="flex items-center gap-2">
+            {detail && (
+              <button
+                type="button"
+                onClick={handleMarkWatched}
+                className={`glass-btn px-3.5 py-2 text-xs font-semibold cursor-pointer ${
+                  isEpWatched ? '!border-emerald-400/50 !bg-emerald-500/15 !text-emerald-200' : ''
+                }`}
+              >
+                <Check className="h-3.5 w-3.5" />
+                {isEpWatched ? `Watched Ep ${epNum}` : `Mark Ep ${epNum} Watched`}
+              </button>
+            )}
+            <Link to="/data" className="hidden sm:inline-flex glass-btn px-3.5 py-2 text-xs text-sky-300">
+              <Database className="h-3.5 w-3.5" />
+              AniList
+            </Link>
+          </div>
+        </div>
+
+        {/* Mode Tabs */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMode('trailer')}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold cursor-pointer transition ${
+              mode === 'trailer'
+                ? 'bg-white text-zinc-950'
+                : 'bg-white/[0.06] text-zinc-300 hover:bg-white/15 hover:text-white'
+            }`}
+          >
+            <Film className="h-3.5 w-3.5" />
+            Official Trailer
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMode('platforms')}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold cursor-pointer transition ${
+              mode === 'platforms'
+                ? 'bg-white text-zinc-950'
+                : 'bg-white/[0.06] text-zinc-300 hover:bg-white/15 hover:text-white'
+            }`}
+          >
+            <Tv className="h-3.5 w-3.5" />
+            Official Platforms ({licensedPlatforms.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMode('local')}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold cursor-pointer transition ${
+              mode === 'local'
+                ? 'bg-sky-400 text-zinc-950'
+                : 'bg-white/[0.06] text-zinc-300 hover:bg-white/15 hover:text-white'
+            }`}
+          >
+            <FolderOpen className="h-3.5 w-3.5" />
+            Play Local File
+          </button>
         </div>
 
         {/* Main Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Player */}
+          {/* Player Area */}
           <div className="lg:col-span-8 xl:col-span-9 space-y-4">
             <div className="relative aspect-video w-full overflow-hidden rounded-3xl border border-white/15 bg-black shadow-[0_24px_70px_rgba(0,0,0,0.75)]">
               {loading ? (
@@ -168,119 +285,169 @@ export const WatchPage: React.FC = () => {
                     Loading AniList Metadata...
                   </p>
                 </div>
-              ) : stage === 'trailer' ? (
-                <>
-                  {embedSrc ? (
-                    <iframe
-                      ref={iframeRef}
-                      src={embedSrc}
-                      title={`${title} Official Trailer`}
-                      allow="autoplay; encrypted-media; picture-in-picture"
-                      allowFullScreen
-                      className="h-full w-full"
+              ) : mode === 'local' ? (
+                localVideoUrl ? (
+                  <div className="relative h-full w-full bg-black flex flex-col">
+                    <video
+                      key={localVideoUrl}
+                      src={localVideoUrl}
+                      controls
+                      autoPlay
+                      playsInline
+                      className="h-full w-full bg-black"
                     />
-                  ) : (
-                    <div className="relative flex h-full w-full flex-col items-center justify-center p-6 text-center">
-                      <img
-                        src={backdrop}
-                        alt={title}
-                        className="absolute inset-0 h-full w-full object-cover opacity-35 blur-sm"
-                      />
-                      <div className="relative z-10 space-y-3 max-w-md">
-                        <span className="rounded-full border border-sky-400/40 bg-sky-400/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-sky-200">
-                          No Trailer Available
-                        </span>
-                        <h2 className="font-heading text-2xl sm:text-3xl text-white">{title}</h2>
-                        <p className="text-xs sm:text-sm text-zinc-300">
-                          Opening official streaming platforms in {fallbackCountdown}s...
-                        </p>
-                      </div>
+                    <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
+                      <span className="truncate rounded-full bg-black/75 border border-white/15 px-3 py-1 text-[11px] text-sky-200 backdrop-blur-md">
+                        Local • {localFileName}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="pointer-events-auto glass-btn px-3 py-1 text-[11px] cursor-pointer"
+                      >
+                        Change File
+                      </button>
                     </div>
-                  )}
-
-                  <div className="pointer-events-none absolute top-3 left-3 sm:top-4 sm:left-4 rounded-full border border-white/15 bg-black/70 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-sky-300">
-                    Official Trailer Preview
                   </div>
-
-                  <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 z-20">
-                    <button
-                      type="button"
-                      onClick={() => setStage('notice')}
-                      className="glass-btn glass-btn--bright px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer shadow-2xl"
-                    >
-                      Where to Watch
-                      <FastForward className="h-4 w-4" />
-                    </button>
+                ) : (
+                  <div
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      handlePickLocalFile(e.dataTransfer.files?.[0]);
+                    }}
+                    className="relative flex h-full w-full flex-col items-center justify-center p-6 text-center space-y-4"
+                  >
+                    <img
+                      src={backdrop}
+                      alt={title}
+                      className="absolute inset-0 h-full w-full object-cover opacity-20 blur-md"
+                    />
+                    <div className="relative z-10 max-w-md space-y-3 rounded-3xl glass-surface p-6">
+                      <div className="mx-auto h-12 w-12 rounded-2xl bg-sky-400/15 border border-sky-400/35 flex items-center justify-center text-sky-300">
+                        <FolderOpen className="h-6 w-6" />
+                      </div>
+                      <h2 className="font-heading text-2xl sm:text-3xl text-white">
+                        Play Your Own Video File
+                      </h2>
+                      <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+                        Select or drag &amp; drop an <code className="text-sky-200">.mp4</code>,{' '}
+                        <code className="text-sky-200">.webm</code>, or{' '}
+                        <code className="text-sky-200">.mkv</code> file from your device. It plays
+                        100% locally in your browser — never uploaded anywhere.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="glass-btn glass-btn--bright px-5 py-2.5 text-sm font-semibold cursor-pointer"
+                      >
+                        <Play className="h-4 w-4 fill-current" />
+                        Choose Video File
+                      </button>
+                    </div>
                   </div>
-                </>
+                )
+              ) : mode === 'trailer' && embedSrc ? (
+                <iframe
+                  src={embedSrc}
+                  title={`${title} Official Trailer`}
+                  allow="autoplay; encrypted-media; picture-in-picture"
+                  allowFullScreen
+                  className="h-full w-full"
+                />
               ) : (
                 <div className="relative flex h-full w-full items-center justify-center p-5 sm:p-8 overflow-y-auto">
                   <img
                     src={backdrop}
                     alt={title}
-                    className="absolute inset-0 h-full w-full object-cover opacity-25 blur-md scale-105"
+                    className="absolute inset-0 h-full w-full object-cover opacity-22 blur-md scale-105"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#050507] via-[#050507]/80 to-[#050507]/70" />
 
-                  <div className="relative z-10 max-w-xl w-full max-h-full overflow-y-auto rounded-3xl glass-surface p-5 sm:p-6 text-center space-y-3">
-                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-sky-400/35 bg-sky-400/15 text-sky-300">
-                      <ShieldAlert className="h-6 w-6" />
+                  <div className="relative z-10 max-w-2xl w-full rounded-3xl glass-surface p-5 sm:p-7 text-center space-y-4">
+                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-400/35 bg-emerald-500/15 text-emerald-300">
+                      <ShieldCheck className="h-6 w-6" />
                     </div>
 
-                    <h2 className="font-heading text-2xl sm:text-3xl text-white">
-                      Official Licensed Platforms
-                    </h2>
-                    <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-                      OverAnime does not host pirated video streams. Watch{' '}
-                      <strong className="text-white">{title}</strong> legally on the platforms below
-                      (data directly from AniList):
-                    </p>
+                    <div className="space-y-1.5">
+                      <h2 className="font-heading text-2xl sm:text-3xl text-white">
+                        Watch {title} Officially ({lang.toUpperCase()})
+                      </h2>
+                      <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+                        Stream high-quality 1080p HD legally on official licensed platforms directly
+                        from AniList, or check free official YouTube releases:
+                      </p>
+                    </div>
 
-                    {licensedPlatforms.length > 0 ? (
-                      <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                        {licensedPlatforms.slice(0, 6).map((p) => (
+                    {licensedPlatforms.length > 0 && (
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        {licensedPlatforms.map((p) => (
                           <a
                             key={p.id}
                             href={p.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="glass-btn px-3.5 py-2 text-xs font-medium text-sky-200"
+                            className="glass-btn px-4 py-2 text-xs font-semibold text-sky-200 hover:text-white"
                           >
                             {p.site}
                             <ExternalLink className="h-3.5 w-3.5" />
                           </a>
                         ))}
                       </div>
-                    ) : (
-                      <p className="text-xs text-zinc-400">
-                        No regional streaming links listed on AniList for this title yet.
-                      </p>
                     )}
 
-                    <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
-                      {embedSrc && (
-                        <button
-                          type="button"
-                          onClick={() => setStage('trailer')}
-                          className="glass-btn px-4 py-2 text-xs sm:text-sm font-medium cursor-pointer"
+                    {/* Free Official YouTube Channels Search Links */}
+                    <div className="border-t border-white/10 pt-4 space-y-2.5">
+                      <p className="text-[11px] uppercase tracking-wider text-zinc-400">
+                        Free Official YouTube Channels (Search)
+                      </p>
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        <a
+                          href={`https://www.youtube.com/@MuseIndia/search?query=${ytSearchBase}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="glass-btn px-3.5 py-1.5 text-xs text-rose-200"
                         >
-                          <RotateCcw className="h-3.5 w-3.5" />
-                          Replay Trailer
-                        </button>
-                      )}
-                      <Link
-                        to={detail ? getMediaHref(detail) : `/anime/${slug}`}
-                        className="glass-btn glass-btn--bright px-4 py-2 text-xs sm:text-sm font-semibold"
-                      >
-                        Full Anime Details
-                      </Link>
+                          <PlayCircle className="h-3.5 w-3.5 text-rose-400" />
+                          Muse India
+                        </a>
+                        <a
+                          href={`https://www.youtube.com/@MuseAsia/search?query=${ytSearchBase}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="glass-btn px-3.5 py-1.5 text-xs text-rose-200"
+                        >
+                          <PlayCircle className="h-3.5 w-3.5 text-rose-400" />
+                          Muse Asia
+                        </a>
+                        <a
+                          href={`https://www.youtube.com/@AniOneAsia/search?query=${ytSearchBase}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="glass-btn px-3.5 py-1.5 text-xs text-rose-200"
+                        >
+                          <PlayCircle className="h-3.5 w-3.5 text-rose-400" />
+                          Ani-One Asia
+                        </a>
+                      </div>
                     </div>
                   </div>
                 </div>
               )}
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="video/*,.mkv"
+                onChange={(e) => {
+                  handlePickLocalFile(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+                className="hidden"
+              />
             </div>
 
-            {/* Playback Bar */}
+            {/* Playback Controls Bar */}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl glass-surface px-4 py-3">
               <button
                 type="button"
@@ -330,6 +497,37 @@ export const WatchPage: React.FC = () => {
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
+
+            {/* Related Seasons Quick-Switcher */}
+            {seasonRelations.length > 0 && (
+              <div className="space-y-3 pt-2">
+                <h2 className="font-heading text-2xl text-white">Seasons &amp; Related Entries</h2>
+                <div className="no-scrollbar flex gap-3 overflow-x-auto pb-2 snap-x">
+                  {seasonRelations.map((rel, i) => (
+                    <Link
+                      key={rel.id ?? i}
+                      to={getWatchHref(rel.node, 1, lang)}
+                      className="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#0b0b12] p-2.5 shrink-0 w-[235px] snap-start hover:border-sky-400/40 transition"
+                    >
+                      <img
+                        src={getPosterImage(rel.node)}
+                        alt={getDisplayTitle(rel.node.title)}
+                        loading="lazy"
+                        className="h-16 w-11 rounded-lg object-cover shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-bold uppercase text-sky-300">
+                          {(rel.relationType || '').replace(/_/g, ' ')}
+                        </p>
+                        <p className="text-xs font-semibold text-white line-clamp-2">
+                          {getDisplayTitle(rel.node.title)}
+                        </p>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Episodes Grid Panel */}
@@ -369,9 +567,10 @@ export const WatchPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-5 sm:grid-cols-6 lg:grid-cols-4 xl:grid-cols-5 gap-2 max-h-[380px] overflow-y-auto pr-1">
+            <div className="grid grid-cols-5 sm:grid-cols-6 lg:grid-cols-4 xl:grid-cols-5 gap-2 max-h-[400px] overflow-y-auto pr-1">
               {tileNumbers.map((num) => {
                 const active = num === epNum;
+                const watched = (entry?.progress ?? 0) >= num;
                 return (
                   <button
                     key={num}
@@ -380,7 +579,9 @@ export const WatchPage: React.FC = () => {
                     className={`watch-tile rounded-xl border py-2 text-xs font-semibold cursor-pointer ${
                       active
                         ? 'watch-tile--active'
-                        : 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white'
+                        : watched
+                          ? 'border-emerald-400/35 bg-emerald-500/12 text-emerald-200 hover:bg-emerald-500/20'
+                          : 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white'
                     }`}
                   >
                     {num}
