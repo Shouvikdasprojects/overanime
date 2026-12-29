@@ -343,11 +343,25 @@ export const MangaDetailPage: React.FC = () => {
             Anime Adaptations &amp; Relations
           </h2>
           <div className="no-scrollbar flex gap-3.5 overflow-x-auto pb-2 snap-x">
-            {relations.slice(0, 16).map((rel, idx) => (
+            {relations.slice(0, 16).map((rel, idx) => {
+              const status = rel.node.status;
+              const statusMeta =
+                status === 'FINISHED'
+                  ? { label: 'Released', cls: 'bg-emerald-500/90 text-zinc-950' }
+                  : status === 'RELEASING'
+                    ? { label: 'Airing', cls: 'bg-sky-400/95 text-zinc-950' }
+                    : status === 'NOT_YET_RELEASED'
+                      ? { label: 'Upcoming', cls: 'bg-amber-400/95 text-zinc-950' }
+                      : status === 'HIATUS'
+                        ? { label: 'Hiatus', cls: 'bg-zinc-600/90 text-white' }
+                        : status === 'CANCELLED'
+                          ? { label: 'Cancelled', cls: 'bg-rose-500/90 text-white' }
+                          : null;
+              return (
               <Link
                 key={rel.id ?? idx}
                 to={getMediaHref(rel.node)}
-                className="w-[140px] sm:w-[165px] shrink-0 snap-start group"
+                className="w-[144px] sm:w-[168px] shrink-0 snap-start group"
               >
                 <div className="poster-card relative aspect-[2/3] overflow-hidden rounded-2xl">
                   <img
@@ -359,12 +373,23 @@ export const MangaDetailPage: React.FC = () => {
                   <span className="absolute top-2 left-2 rounded-full bg-black/75 border border-white/15 px-2 py-0.5 text-[9px] font-bold uppercase text-sky-200">
                     {(rel.relationType || rel.node.format || '').replace(/_/g, ' ')}
                   </span>
+                  {statusMeta && (
+                    <span
+                      className={`absolute bottom-2 left-2 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide shadow ${statusMeta.cls}`}
+                    >
+                      {statusMeta.label}
+                    </span>
+                  )}
                 </div>
                 <p className="mt-2 text-xs font-medium text-zinc-200 line-clamp-1 group-hover:text-white">
                   {getDisplayTitle(rel.node.title)}
                 </p>
+                <p className="text-[11px] text-zinc-500">
+                  {[rel.node.format?.replace('_', ' '), rel.node.seasonYear].filter(Boolean).join(' • ')}
+                </p>
               </Link>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}
