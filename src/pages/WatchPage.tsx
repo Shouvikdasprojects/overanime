@@ -962,6 +962,15 @@ export const WatchPage: React.FC = () => {
                           Muse Asia
                         </a>
                         <a
+                          href={`https://www.youtube.com/@AniOneIN/search?query=${ytSearchBase}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="glass-btn px-3.5 py-1.5 text-xs text-rose-200"
+                        >
+                          <PlayCircle className="h-3.5 w-3.5 text-rose-400" />
+                          Ani-One India
+                        </a>
+                        <a
                           href={`https://www.youtube.com/@AniOneAsia/search?query=${ytSearchBase}`}
                           target="_blank"
                           rel="noopener noreferrer"

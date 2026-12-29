@@ -3,6 +3,7 @@ import path from 'node:path';
 
 const CHANNELS = [
   { id: 'UCYYhAzgWuxPauRXdPpLAX3Q', name: 'Muse India', defaultLang: 'hindi' },
+  { id: 'UC67pLBZ_z4Gd46t6mW7uHjA', name: 'Ani-One India', defaultLang: 'hindi' },
   { id: 'UCGbshtvS9t-8CW11W7TooQg', name: 'Muse Asia', defaultLang: 'sub' },
   { id: 'UC0wNSTMWIL3qaorLx0jie6A', name: 'Ani-One Asia', defaultLang: 'sub' },
 ];

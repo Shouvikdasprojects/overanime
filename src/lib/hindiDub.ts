@@ -83,6 +83,18 @@ const VERIFIED_HINDI_PLAYLISTS: Record<
     source: 'Muse India',
     playlistId: 'PLpm1VVK4UL14XTDA9wPpCC6zKB2jUh9vY',
   },
+  // Welcome to Demon School! Iruma-kun Season 3 — Muse India Official Hindi Dub
+  139092: {
+    label: 'Muse India • Hindi Dub',
+    source: 'Muse India',
+    playlistId: 'PL58yVIn3OxOHxLxhHgpZYd7c7ookWwuFl',
+  },
+  // BOFURI: I Don't Want to Get Hurt, so I'll Max Out My Defense. — Muse India Official Hindi Dub
+  106479: {
+    label: 'Muse India • Hindi Dub',
+    source: 'Muse India',
+    playlistId: 'PLpm1VVK4UL15ShgULlNCYDVlDCthHcEj5',
+  },
 };
 
 export function extractYouTubePlaylistId(url: string): string | null {
