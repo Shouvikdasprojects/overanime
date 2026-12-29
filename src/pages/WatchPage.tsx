@@ -33,6 +33,7 @@ import {
 } from '../lib/storage';
 import { showToast } from '../lib/toast';
 import { SITE_URL, useSeo } from '../lib/seo';
+import { NotFoundPage } from './NotFoundPage';
 import type { AniListMediaDetail } from '../types/anilist';
 
 type PlayerMode = 'trailer' | 'platforms' | 'local';
@@ -206,6 +207,10 @@ export const WatchPage: React.FC = () => {
   };
 
   const title = detail ? getDisplayTitle(detail.title) : 'Loading...';
+
+  if (!loading && !detail) {
+    return <NotFoundPage />;
+  }
   const backdrop = detail ? getBackdropImage(detail) : '';
   const entry = detail ? getWatchlistEntry(detail.id, 'anime') : undefined;
   const isEpWatched = (entry?.progress ?? 0) >= epNum;

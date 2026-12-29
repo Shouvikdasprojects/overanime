@@ -25,6 +25,7 @@ import {
 } from '../lib/storage';
 import { showToast } from '../lib/toast';
 import { SITE_URL, useSeo } from '../lib/seo';
+import { NotFoundPage } from './NotFoundPage';
 import type { AniListMediaDetail } from '../types/anilist';
 
 const MANGA_STATUS_LABELS: Record<WatchStatus, string> = {
@@ -108,15 +109,7 @@ export const MangaDetailPage: React.FC = () => {
   }
 
   if (error || !manga) {
-    return (
-      <div className="min-h-screen bg-[#050507] pt-32 px-4 text-center space-y-4">
-        <h1 className="font-heading text-3xl text-white">Title Not Found</h1>
-        <p className="text-sm text-zinc-400">{error || 'Unable to load this entry.'}</p>
-        <Link to="/manga" className="glass-btn px-5 py-2.5 text-sm">
-          Back to Manga &amp; Novels
-        </Link>
-      </div>
-    );
+    return <NotFoundPage />;
   }
 
   const title = getDisplayTitle(manga.title);

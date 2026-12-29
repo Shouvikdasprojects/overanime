@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { ThemeSongsSection } from '../components/ThemeSongsSection';
+import { NotFoundPage } from './NotFoundPage';
 import {
   fetchMediaBySlugOrId,
   formatCountdown,
@@ -141,15 +142,7 @@ export const AnimeDetailPage: React.FC = () => {
   }
 
   if (error || !detail) {
-    return (
-      <div className="min-h-screen bg-[#050507] pt-32 px-4 text-center space-y-4">
-        <h1 className="font-heading text-3xl text-white">Anime Not Found</h1>
-        <p className="text-sm text-zinc-400">{error || 'Unable to load this series.'}</p>
-        <Link to="/anime" className="glass-btn px-5 py-2.5 text-sm">
-          Back to Anime
-        </Link>
-      </div>
-    );
+    return <NotFoundPage />;
   }
 
   const title = getDisplayTitle(detail.title);

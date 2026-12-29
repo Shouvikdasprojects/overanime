@@ -14,6 +14,7 @@ import {
   stripHtml,
 } from '../lib/anilistClient';
 import { SITE_URL, useSeo } from '../lib/seo';
+import { NotFoundPage } from './NotFoundPage';
 import type { AniListCharacterDetail } from '../types/anilist';
 
 function cleanAniListBio(text?: string | null, showSpoilers = false): string {
@@ -105,19 +106,7 @@ export const CharacterDetailPage: React.FC = () => {
   }
 
   if (error || !char) {
-    return (
-      <div className="min-h-screen bg-[#050507] pt-32 px-4 text-center space-y-4">
-        <h1 className="font-heading text-3xl text-white">Character Not Found</h1>
-        <p className="text-sm text-zinc-400">{error || 'Unable to load character.'}</p>
-        <button
-          type="button"
-          onClick={() => navigate(-1)}
-          className="glass-btn px-5 py-2.5 text-sm cursor-pointer"
-        >
-          Go Back
-        </button>
-      </div>
-    );
+    return <NotFoundPage />;
   }
 
   const name = char.name.full || 'Unknown Character';

@@ -24,6 +24,7 @@ import {
 } from '../lib/anilistClient';
 import { SITE_URL, useSeo } from '../lib/seo';
 import { showToast } from '../lib/toast';
+import { NotFoundPage } from './NotFoundPage';
 import type { AniListMedia } from '../types/anilist';
 
 type NewsCategory = 'ALL' | 'RELEASE' | 'TRENDING' | 'UPCOMING' | 'SPOTLIGHT';
@@ -247,14 +248,7 @@ export const NewsPage: React.FC = () => {
     }
 
     if (!activePost) {
-      return (
-        <div className="min-h-screen bg-[#050507] pt-32 px-4 text-center space-y-4">
-          <h1 className="font-heading text-3xl text-white">Article Not Found</h1>
-          <Link to="/news" className="glass-btn px-5 py-2.5 text-sm">
-            Back to News Feed
-          </Link>
-        </div>
-      );
+      return <NotFoundPage />;
     }
 
     const articleUrl = `${window.location.origin}${import.meta.env.BASE_URL}news/${activePost.slug}`;
