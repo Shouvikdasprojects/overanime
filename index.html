@@ -4,23 +4,79 @@
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+      content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover"
     />
     <meta name="theme-color" content="#050507" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta
       name="description"
-      content="OverAnime — Cinematic Anime, Manga, Manhwa & Light Novel Discovery powered by the AniNexus API Engine."
+      content="OverAnime — Discover Anime, Manga, Manhwa, Light Novels, Characters, Voice Actors, Airing Schedules & News powered 100% by the AniList GraphQL API. Built by Shouvik Das."
     />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta
+      name="keywords"
+      content="anime, manga, manhwa, manhua, light novel, anime schedule, anime news, anime characters, voice actors, anilist, overanime, shouvik das"
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <meta name="author" content="Shouvik Das" />
+    <meta property="og:site_name" content="OverAnime" />
+    <meta property="og:title" content="OverAnime — Anime, Manga, Characters &amp; News" />
+    <meta
+      property="og:description"
+      content="Fast, responsive, touch-friendly Anime, Manga, Manhwa, Light Novel, Character & News discovery powered exclusively by AniList API."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://shouvikdasprojects.github.io/overanime/" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="OverAnime — Anime, Manga, Characters &amp; News" />
+    <meta
+      name="twitter:description"
+      content="Discover Anime, Manga, Manhwa, Light Novels, Characters, Cast, Airing Schedules & News."
+    />
+    <link rel="canonical" href="https://shouvikdasprojects.github.io/overanime/" />
+    <link rel="manifest" href="%BASE_URL%site.webmanifest" />
+    <link rel="alternate" type="text/plain" title="LLMs Context" href="%BASE_URL%llms.txt" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "OverAnime",
+        "url": "https://shouvikdasprojects.github.io/overanime/",
+        "description": "Fast, touch-friendly Anime, Manga, Manhwa, Light Novel, Character, Cast, Schedule and News discovery hub powered by AniList API.",
+        "author": {
+          "@type": "Person",
+          "name": "Shouvik Das",
+          "email": "mailto:shouvikdaswork@gmail.com",
+          "url": "https://shouvikdasportfolio.qzz.io"
+        },
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": "https://shouvikdasprojects.github.io/overanime/search?q={search_term_string}&type=anime",
+          "query-input": "required name=search_term_string"
+        }
+      }
+    </script>
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://graphql.anilist.co" crossorigin />
+    <link rel="preconnect" href="https://s4.anilist.co" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Inter:wght@300;400;500;600;700;800;900&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@400;500;600;700;800;900&display=swap"
       rel="stylesheet"
     />
     <title>OverAnime — Anime, Manga &amp; Novels</title>
+    <script>
+      // Restore clean BrowserRouter URL after GitHub Pages 404 redirect
+      (function (l) {
+        if (l.search[1] === '/') {
+          var decoded = l.search.slice(1).split('&').map(function (s) {
+            return s.replace(/~and~/g, '&');
+          }).join('?');
+          window.history.replaceState(null, null, l.pathname.slice(0, -1) + decoded + l.hash);
+        }
+      }(window.location));
+    </script>
   </head>
   <body>
     <div id="root"></div>

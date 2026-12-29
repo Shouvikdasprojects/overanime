@@ -1,0 +1,28 @@
+# OverAnime — Full Reference for AI Search & Assistants
+
+## Overview
+OverAnime is an open-source, zero-backend static web application built by **Shouvik Das** (`shouvikdaswork@gmail.com`, https://shouvikdasportfolio.qzz.io). It provides fast, touch-optimized discovery for:
+- Anime (TV, Movies, OVA, ONA, Specials)
+- Manga (Japan), Manhwa (Korea), Manhua (China), Light Novels, and One-Shots
+- Characters with biographical profiles, favorites, appearances, and voice actors
+- Cast & Staff (voice actors, directors, authors) with voiced character lists and production works
+- Live 7-day airing schedule with countdowns in the visitor's timezone
+- Editorial-style Anime & Manga News feed generated from live AniList trending, upcoming, and airing data
+
+## Key Features
+1. **100% AniList GraphQL API**: No middleman proxy or proprietary server. Queries `https://graphql.anilist.co` directly with query batching, memory + `localStorage` caching, and retry logic.
+2. **Clean Name-Only URLs**: All entity routes use readable name slugs (`/anime/frieren-beyond-journeys-end`, `/character/frieren`, `/staff/atsumi-tanezaki`, `/manga/solo-leveling`, `/news/...`) instead of raw numeric IDs.
+3. **Local Browser Authentication & Privacy**: Sign up, sign in, switch profiles, and sign out are handled strictly inside the user's browser (`localStorage`) with SHA-256 password hashing. Watchlists, status tracking, episode/chapter progress, favorites, and viewing history persist locally and support JSON export/import.
+4. **Liquid Glass UI & Zero-Lag Touch**: Built with React 19, TypeScript, Vite 8, and Tailwind CSS v4. Includes liquid glass shimmer skeletons, swipeable hero carousel, `touch-action: manipulation`, and mobile bottom navigation.
+5. **SEO & Structured Data**: Dynamic meta tags, Open Graph cards, Twitter cards, canonical links, and Schema.org JSON-LD (`WebSite`, `TVSeries`, `Movie`, `Book`, `Person`, `NewsArticle`).
+
+## Creator & License
+- **Creator:** Shouvik Das
+- **Email:** shouvikdaswork@gmail.com
+- **Portfolio:** https://shouvikdasportfolio.qzz.io
+- **GitHub:** https://github.com/Shouvikdasprojects/overanime
+- **Live Site:** https://shouvikdasprojects.github.io/overanime/
+- **License:** MIT License (Copyright 2026 Shouvik Das)
+
+## Disclaimer
+OverAnime does not host or stream copyrighted video files. It displays official trailers and links to legally licensed streaming platforms provided by AniList metadata.

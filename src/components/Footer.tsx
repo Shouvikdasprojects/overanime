@@ -1,51 +1,51 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Database, ExternalLink, Mail } from 'lucide-react';
+import { Database, ExternalLink, Globe, Mail } from 'lucide-react';
 import { OverAnimeLogo } from './OverAnimeLogo';
-import { ANINEXUS_DOCS_URL } from '../lib/aniNexusClient';
+import { ANILIST_DOCS_URL, ANILIST_SITE_URL } from '../lib/anilistClient';
 
 export const Footer: React.FC = () => {
   return (
-    <footer className="relative mt-16 border-t border-white/10 bg-[#050507] overflow-hidden">
+    <footer className="relative mt-16 border-t border-white/10 bg-[#050507] pb-24 lg:pb-0 overflow-hidden">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-8 py-12 sm:py-16">
-        {/* Large AniNexus Data Attribution Banner */}
-        <div className="mb-12 rounded-3xl border border-sky-400/25 bg-gradient-to-br from-sky-500/10 via-white/[0.03] to-indigo-500/10 p-6 sm:p-8 backdrop-blur-xl">
+        {/* AniList Attribution Banner */}
+        <div className="mb-12 rounded-3xl border border-sky-400/25 bg-gradient-to-br from-sky-500/10 via-white/[0.03] to-indigo-500/10 p-6 sm:p-8">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="space-y-2.5 max-w-3xl">
               <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/35 bg-sky-400/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-sky-300">
                 <Database className="h-3.5 w-3.5" />
-                Powered by AniNexus API Engine
+                Powered 100% by AniList GraphQL API
               </div>
               <h3 className="font-heading text-2xl sm:text-3xl text-white">
-                All Anime, Manga, Manhwa, Novel &amp; Trailer Data Comes from AniNexus
+                All Anime, Manga, Manhwa, Light Novel &amp; Schedule Data Comes Directly from AniList
               </h3>
               <p className="text-sm text-zinc-300 leading-relaxed">
-                OverAnime is a static, zero-database client experience. Every title, episode guide,
-                chapter listing, seasonal chart, and trailer metadata is fetched directly from the
-                free public{' '}
+                OverAnime is a fast, zero-backend static web app deployed on GitHub Pages. Every
+                title, airing schedule, character, voice actor, trailer, and recommendation is
+                fetched directly from the official{' '}
                 <a
-                  href={ANINEXUS_DOCS_URL}
+                  href={ANILIST_SITE_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-sky-300 underline underline-offset-4 hover:text-sky-200"
                 >
-                  AniNexus API
+                  AniList API
                 </a>{' '}
-                (90 req/min per IP, protected by OverAnime&apos;s smart browser caching).
+                with smart client-side batching and browser caching.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 shrink-0">
               <Link to="/data" className="glass-btn glass-btn--bright px-5 py-2.5 text-sm font-semibold">
-                View Data Credits
+                API Status &amp; Credits
               </Link>
               <a
-                href={ANINEXUS_DOCS_URL}
+                href={ANILIST_DOCS_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="glass-btn px-4 py-2.5 text-sm font-medium"
               >
-                AniNexus Docs
+                AniList Docs
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
             </div>
@@ -57,30 +57,57 @@ export const Footer: React.FC = () => {
           <div className="md:col-span-5 space-y-4">
             <OverAnimeLogo size="md" />
             <p className="text-sm text-zinc-400 max-w-md leading-relaxed">
-              A cinematic discovery hub for Anime, Manga, Manhwa, and Light Novels. Your watchlist
-              and viewing history stay 100% private in your own browser storage—no account or
-              database required.
+              A cinematic discovery hub for Anime, Manga, Manhwa, Manhua, and Light Novels. Your
+              account, watchlist, favorites, and viewing history stay 100% private in your own
+              browser storage.
             </p>
-            <div className="flex items-center gap-2 text-sm text-zinc-300">
-              <Mail className="h-4 w-4 text-sky-400 shrink-0" />
-              <span>Developer Contact:</span>
-              <a
-                href="mailto:shouvikdaswork@gmail.com"
-                className="text-sky-300 hover:text-sky-200 underline underline-offset-4"
-              >
-                shouvikdaswork@gmail.com
-              </a>
+            <div className="space-y-2 text-sm text-zinc-300">
+              <div className="flex items-center gap-2">
+                <Mail className="h-4 w-4 text-sky-400 shrink-0" />
+                <a
+                  href="mailto:shouvikdaswork@gmail.com"
+                  className="text-sky-300 hover:text-sky-200 underline underline-offset-4"
+                >
+                  shouvikdaswork@gmail.com
+                </a>
+              </div>
+              <div className="flex items-center gap-2">
+                <Globe className="h-4 w-4 text-sky-400 shrink-0" />
+                <a
+                  href="https://shouvikdasportfolio.qzz.io"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sky-300 hover:text-sky-200 underline underline-offset-4"
+                >
+                  shouvikdasportfolio.qzz.io
+                </a>
+              </div>
             </div>
           </div>
 
           <div className="md:col-span-3 space-y-3">
             <h4 className="text-xs font-semibold uppercase tracking-widest text-zinc-400">
-              Navigate
+              Explore
             </h4>
             <ul className="space-y-2 text-sm text-zinc-300">
               <li>
                 <Link to="/anime" className="hover:text-white transition-colors">
-                  Anime Library
+                  Anime Home
+                </Link>
+              </li>
+              <li>
+                <Link to="/catalog/discover" className="hover:text-white transition-colors">
+                  Discover &amp; Filters
+                </Link>
+              </li>
+              <li>
+                <Link to="/schedule" className="hover:text-white transition-colors">
+                  Airing Schedule
+                </Link>
+              </li>
+              <li>
+                <Link to="/news" className="hover:text-white transition-colors">
+                  News &amp; Spotlights
                 </Link>
               </li>
               <li>
@@ -90,12 +117,7 @@ export const Footer: React.FC = () => {
               </li>
               <li>
                 <Link to="/watchlist" className="hover:text-white transition-colors">
-                  Saved Watchlist (Browser)
-                </Link>
-              </li>
-              <li>
-                <Link to="/data" className="hover:text-sky-300 transition-colors">
-                  Data Credits (AniNexus)
+                  Saved Library (Browser)
                 </Link>
               </li>
             </ul>
@@ -103,26 +125,32 @@ export const Footer: React.FC = () => {
 
           <div className="md:col-span-4 flex flex-col items-start md:items-end justify-between gap-4">
             <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-xs text-zinc-400 leading-relaxed max-w-sm">
-              <strong className="text-zinc-200">Licensing &amp; Legal Notice:</strong> OverAnime does
-              not host or stream copyrighted video files. Because no official streaming license is
-              held, playback displays official trailers only and directs users to licensed
-              platforms.
+              <strong className="text-zinc-200">Licensing Notice:</strong> OverAnime does not host
+              or stream copyrighted video files. Official trailers and licensed streaming platform
+              links are provided directly from AniList metadata.
             </div>
 
-            {/* Subtle floating geometric anime emblem */}
-            <div
-              aria-hidden="true"
-              className="footer-art hidden sm:flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-xs text-zinc-400"
-            >
-              <span className="h-2 w-2 rounded-full bg-sky-400 animate-pulse" />
-              Cloudflare Pages Static Edition
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-xs text-zinc-400">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              GitHub Pages Edition • MIT License
             </div>
           </div>
         </div>
 
         <div className="mt-10 border-t border-white/10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500">
-          <span>© {new Date().getFullYear()} OverAnime. Built by Shouvik Das.</span>
-          <span>Data Engine: AniNexus API • Zero-Database Browser Storage</span>
+          <span>
+            © {new Date().getFullYear()} OverAnime. Built with ❤️ by{' '}
+            <a
+              href="https://shouvikdasportfolio.qzz.io"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-zinc-300 hover:text-white underline underline-offset-2"
+            >
+              Shouvik Das
+            </a>
+            . Licensed under MIT.
+          </span>
+          <span>Data: AniList GraphQL API • Local Browser Storage</span>
         </div>
       </div>
     </footer>

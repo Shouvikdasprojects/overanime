@@ -4,53 +4,38 @@ import { HeroCarousel } from '../components/HeroCarousel';
 import { Top10Row } from '../components/Top10Row';
 import { MediaRow } from '../components/MediaRow';
 import { MediaCard } from '../components/MediaCard';
-import {
-  fetchMangaCatalog,
-  fetchManhwaList,
-  fetchTopManga,
-} from '../lib/aniNexusClient';
-import type { MangaEntry } from '../types/aninexus';
+import { discoverMedia, fetchMangaHomeBundle } from '../lib/anilistClient';
+import type { AniListMedia, MangaHomeBundle } from '../types/anilist';
 
 const MANGA_CATEGORIES = [
   { id: 'ALL', label: 'All Hubs' },
-  { id: 'MANGA', label: 'Manga' },
-  { id: 'MANHWA', label: 'Manhwa' },
-  { id: 'MANHUA', label: 'Manhua' },
-  { id: 'LIGHT_NOVEL', label: 'Light Novels' },
-  { id: 'WEB_NOVEL', label: 'Web Novels' },
+  { id: 'MANGA', label: 'Manga (JP)' },
+  { id: 'MANHWA', label: 'Manhwa (KR)' },
+  { id: 'MANHUA', label: 'Manhua (CN)' },
+  { id: 'NOVEL', label: 'Light Novels' },
   { id: 'ONE_SHOT', label: 'One-Shots' },
 ] as const;
 
 export const MangaHomePage: React.FC = () => {
   const [activeType, setActiveType] = useState<string>('ALL');
-  const [popular, setPopular] = useState<MangaEntry[]>([]);
-  const [rated, setRated] = useState<MangaEntry[]>([]);
-  const [manhwa, setManhwa] = useState<MangaEntry[]>([]);
-  const [novels, setNovels] = useState<MangaEntry[]>([]);
-  const [filtered, setFiltered] = useState<MangaEntry[]>([]);
+  const [bundle, setBundle] = useState<MangaHomeBundle | null>(null);
+  const [filtered, setFiltered] = useState<AniListMedia[]>([]);
   const [page, setPage] = useState(1);
+  const [hasNext, setHasNext] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingFilter, setLoadingFilter] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const filterReqId = useRef(0);
 
   useEffect(() => {
+    window.scrollTo(0, 0);
     let cancelled = false;
     (async () => {
       setLoading(true);
       setError(null);
       try {
-        const [pop, rat, mh, nov] = await Promise.all([
-          fetchTopManga('popular', 20),
-          fetchTopManga('rated', 20),
-          fetchManhwaList('ALL', 20),
-          fetchTopManga('novels', 20),
-        ]);
-        if (cancelled) return;
-        setPopular(Array.isArray(pop) ? pop : []);
-        setRated(Array.isArray(rat) ? rat : []);
-        setManhwa(Array.isArray(mh) ? mh : []);
-        setNovels(Array.isArray(nov) ? nov : []);
+        const data = await fetchMangaHomeBundle();
+        if (!cancelled) setBundle(data);
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : 'Failed to load Manga & Novels');
@@ -64,47 +49,55 @@ export const MangaHomePage: React.FC = () => {
     };
   }, []);
 
-  useEffect(() => {
-    if (activeType === 'ALL') return;
+  const loadCategory = async (catId: string, targetPage: number, append: boolean) => {
     const reqId = ++filterReqId.current;
-    setFiltered([]);
-    setLoadingFilter(true);
-    (async () => {
-      try {
-        const list = await fetchMangaCatalog({ type: activeType, limit: 20, page: 1 });
-        if (filterReqId.current === reqId) {
-          setFiltered(Array.isArray(list) ? list : []);
-          setPage(1);
-        }
-      } catch {
-        if (filterReqId.current === reqId) setFiltered([]);
-      } finally {
-        if (filterReqId.current === reqId) setLoadingFilter(false);
-      }
-    })();
-  }, [activeType]);
-
-  const handleLoadMore = async () => {
-    const nextPage = page + 1;
     setLoadingFilter(true);
     try {
-      const more = await fetchMangaCatalog({ type: activeType, limit: 20, page: nextPage });
-      if (Array.isArray(more) && more.length > 0) {
-        setFiltered((prev) => [...prev, ...more]);
-        setPage(nextPage);
+      const params: Parameters<typeof discoverMedia>[0] = {
+        type: 'MANGA',
+        sort: ['POPULARITY_DESC'],
+        page: targetPage,
+        perPage: 20,
+      };
+      if (catId === 'MANGA') {
+        params.countryOfOrigin = 'JP';
+        params.format = 'MANGA';
+      } else if (catId === 'MANHWA') {
+        params.countryOfOrigin = 'KR';
+      } else if (catId === 'MANHUA') {
+        params.countryOfOrigin = 'CN';
+      } else if (catId === 'NOVEL') {
+        params.format = 'NOVEL';
+      } else if (catId === 'ONE_SHOT') {
+        params.format = 'ONE_SHOT';
       }
+
+      const res = await discoverMedia(params);
+      if (filterReqId.current === reqId) {
+        setFiltered((prev) => (append ? [...prev, ...res.media] : res.media));
+        setHasNext(Boolean(res.pageInfo.hasNextPage));
+        setPage(targetPage);
+      }
+    } catch {
+      if (filterReqId.current === reqId && !append) setFiltered([]);
     } finally {
-      setLoadingFilter(false);
+      if (filterReqId.current === reqId) setLoadingFilter(false);
     }
   };
 
+  useEffect(() => {
+    if (activeType === 'ALL') return;
+    setFiltered([]);
+    loadCategory(activeType, 1, false);
+  }, [activeType]);
+
   return (
     <div className="animate-page-enter min-h-screen bg-[#050507]">
-      <HeroCarousel items={popular} mediaType="manga" loading={loading} />
+      <HeroCarousel items={bundle?.popular || []} mediaType="manga" loading={loading} />
 
       {/* Category Switcher Bar */}
       <div className="mx-auto max-w-[1440px] px-4 sm:px-8 pt-6 pb-2">
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl glass-surface p-3 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl glass-surface p-3 sm:p-4">
           <div className="flex items-center gap-2.5">
             <BookOpen className="h-4 w-4 text-sky-300" />
             <span className="text-xs sm:text-sm font-medium text-zinc-200">
@@ -146,16 +139,37 @@ export const MangaHomePage: React.FC = () => {
         <>
           <Top10Row
             title="TOP 10 MANGA & MANHWA"
-            items={popular}
+            items={bundle?.popular || []}
             mediaType="manga"
             loading={loading}
           />
-          <MediaRow title="Popular Manga & Series" items={popular} mediaType="manga" loading={loading} />
-          <MediaRow title="Trending Manhwa" items={manhwa} mediaType="manga" loading={loading} />
-          <MediaRow title="Top Rated" items={rated} mediaType="manga" loading={loading} />
           <MediaRow
-            title="Light Novels & Web Novels"
-            items={novels}
+            title="Popular Manga"
+            items={bundle?.popular || []}
+            mediaType="manga"
+            loading={loading}
+          />
+          <MediaRow
+            title="Trending Manhwa (Korea)"
+            items={bundle?.manhwa || []}
+            mediaType="manga"
+            loading={loading}
+          />
+          <MediaRow
+            title="Top Rated"
+            items={bundle?.rated || []}
+            mediaType="manga"
+            loading={loading}
+          />
+          <MediaRow
+            title="Popular Manhua (China)"
+            items={bundle?.manhua || []}
+            mediaType="manga"
+            loading={loading}
+          />
+          <MediaRow
+            title="Light Novels"
+            items={bundle?.novels || []}
             mediaType="manga"
             loading={loading}
           />
@@ -170,9 +184,12 @@ export const MangaHomePage: React.FC = () => {
           </div>
 
           {loadingFilter && filtered.length === 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-5">
               {Array.from({ length: 10 }).map((_, i) => (
-                <div key={i} className="aspect-[2/3] rounded-2xl bg-white/[0.05] animate-pulse" />
+                <div key={i} className="space-y-2.5">
+                  <div className="aspect-[2/3] rounded-2xl liquid-skeleton" />
+                  <div className="h-3.5 w-4/5 rounded-full liquid-skeleton liquid-skeleton--pill" />
+                </div>
               ))}
             </div>
           ) : filtered.length === 0 ? (
@@ -181,21 +198,23 @@ export const MangaHomePage: React.FC = () => {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-5">
                 {filtered.map((item) => (
-                  <MediaCard key={item.slug} item={item} mediaType="manga" />
+                  <MediaCard key={item.id} item={item} mediaType="manga" />
                 ))}
               </div>
-              <div className="mt-10 flex justify-center">
-                <button
-                  type="button"
-                  onClick={handleLoadMore}
-                  disabled={loadingFilter}
-                  className="glass-btn px-6 py-2.5 text-sm font-medium cursor-pointer disabled:opacity-50"
-                >
-                  {loadingFilter ? 'Loading...' : 'Load more'}
-                </button>
-              </div>
+              {hasNext && (
+                <div className="mt-10 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => loadCategory(activeType, page + 1, true)}
+                    disabled={loadingFilter}
+                    className="glass-btn px-6 py-2.5 text-sm font-medium cursor-pointer disabled:opacity-50"
+                  >
+                    {loadingFilter ? 'Loading...' : 'Load more'}
+                  </button>
+                </div>
+              )}
             </>
           )}
         </section>

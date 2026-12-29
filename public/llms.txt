@@ -1,0 +1,36 @@
+# OverAnime
+
+> OverAnime is a fast, responsive, touch-friendly Anime, Manga, Manhwa, Manhua, Light Novel, Character, Cast, Schedule, and News discovery web application powered 100% by the AniList GraphQL API and deployed on GitHub Pages.
+
+- **Website:** https://shouvikdasprojects.github.io/overanime/
+- **Repository:** https://github.com/Shouvikdasprojects/overanime
+- **Author:** Shouvik Das
+- **Portfolio:** https://shouvikdasportfolio.qzz.io
+- **Contact:** shouvikdaswork@gmail.com
+- **License:** MIT License
+- **Data Source:** AniList GraphQL API (`https://graphql.anilist.co`)
+
+## Main Pages
+
+- [Anime Home](https://shouvikdasprojects.github.io/overanime/): Trending, Top 10, Popular, Seasonal, Upcoming, Top Anime Movies, Airing Soon, and Continue Watching.
+- [Discover Catalog](https://shouvikdasprojects.github.io/overanime/catalog/discover): Filter anime and manga by genre, format, status, year, and sort order.
+- [Airing Schedule](https://shouvikdasprojects.github.io/overanime/schedule): Live 7-day anime episode release calendar with countdowns in local time.
+- [Anime & Manga News](https://shouvikdasprojects.github.io/overanime/news): Article-style updates, trending spotlights, upcoming release alerts, and airing highlights.
+- [Manga, Manhwa & Novels](https://shouvikdasprojects.github.io/overanime/manga): Dedicated explorer for Japanese Manga, Korean Manhwa, Chinese Manhua, Light Novels, and One-Shots.
+- [Search](https://shouvikdasprojects.github.io/overanime/search): Search anime, manga, manhwa, and light novels instantly.
+- [Saved Library](https://shouvikdasprojects.github.io/overanime/watchlist): Local browser-based profile login/logout, watchlist, progress tracker, favorites, history, and JSON backup export/import.
+- [API Status & Credits](https://shouvikdasprojects.github.io/overanime/data): Live AniList GraphQL API connection test, cache stats, and attribution.
+
+## Clean URL Patterns (No IDs, SEO Friendly)
+
+- Anime detail: `/anime/{anime-name-slug}`
+- Manga / Manhwa / Novel detail: `/manga/{title-slug}`
+- Official trailer & streaming guide: `/watch/{anime-name-slug}?ep=1&language=sub`
+- Character profile: `/character/{character-name-slug}`
+- Cast / Voice Actor / Staff profile: `/staff/{person-name-slug}`
+- News article post: `/news/{article-slug}`
+
+## Extended Reference
+
+- Full documentation for AI agents: https://shouvikdasprojects.github.io/overanime/llms-full.txt
+- Sitemap: https://shouvikdasprojects.github.io/overanime/sitemap.xml

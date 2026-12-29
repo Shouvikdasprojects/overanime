@@ -1,15 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { MediaCard } from '../components/MediaCard';
-import { fetchMangaCatalog, searchAnime } from '../lib/aniNexusClient';
-import type { FranchiseSummary, MangaEntry } from '../types/aninexus';
+import { discoverMedia } from '../lib/anilistClient';
+import type { AniListMedia } from '../types/anilist';
 
 export const SearchPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get('q') || '';
   const type = (searchParams.get('type') === 'manga' ? 'manga' : 'anime') as 'anime' | 'manga';
 
-  const [items, setItems] = useState<Array<FranchiseSummary | MangaEntry>>([]);
+  const [items, setItems] = useState<AniListMedia[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -22,13 +22,13 @@ export const SearchPage: React.FC = () => {
     (async () => {
       setLoading(true);
       try {
-        if (type === 'anime') {
-          const res = await searchAnime(query, 24);
-          if (!cancelled) setItems(res.results || []);
-        } else {
-          const res = await fetchMangaCatalog({ q: query, limit: 24 });
-          if (!cancelled) setItems(Array.isArray(res) ? res : []);
-        }
+        const res = await discoverMedia({
+          type: type === 'anime' ? 'ANIME' : 'MANGA',
+          search: query.trim(),
+          sort: ['SEARCH_MATCH', 'POPULARITY_DESC'],
+          perPage: 25,
+        });
+        if (!cancelled) setItems(res.media || []);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -39,11 +39,11 @@ export const SearchPage: React.FC = () => {
   }, [query, type]);
 
   return (
-    <div className="animate-page-enter min-h-screen bg-[#050507] pt-28 pb-16 px-4 sm:px-8">
+    <div className="animate-page-enter min-h-screen bg-[#050507] pt-24 sm:pt-28 pb-16 px-4 sm:px-8">
       <div className="mx-auto max-w-[1440px]">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-xs uppercase tracking-widest text-sky-300">Search Results</p>
+            <p className="text-xs uppercase tracking-widest text-sky-300">AniList Search Results</p>
             <h1 className="font-heading text-3xl sm:text-5xl text-white mt-1">
               {query ? `“${query}”` : 'Search Catalog'}
             </h1>
@@ -72,9 +72,12 @@ export const SearchPage: React.FC = () => {
         </div>
 
         {loading ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-5">
             {Array.from({ length: 10 }).map((_, i) => (
-              <div key={i} className="aspect-[2/3] rounded-2xl bg-white/[0.05] animate-pulse" />
+              <div key={i} className="space-y-2.5">
+                <div className="aspect-[2/3] rounded-2xl liquid-skeleton" />
+                <div className="h-3.5 w-4/5 rounded-full liquid-skeleton liquid-skeleton--pill" />
+              </div>
             ))}
           </div>
         ) : items.length === 0 ? (
@@ -82,9 +85,9 @@ export const SearchPage: React.FC = () => {
             No {type} results found for &ldquo;{query}&rdquo;.
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-5">
             {items.map((item) => (
-              <MediaCard key={item.slug} item={item} mediaType={type} />
+              <MediaCard key={item.id} item={item} mediaType={type} />
             ))}
           </div>
         )}

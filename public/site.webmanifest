@@ -1,0 +1,17 @@
+{
+  "name": "OverAnime — Anime, Manga, News & Discovery",
+  "short_name": "OverAnime",
+  "description": "Fast, touch-friendly Anime, Manga, Manhwa, Light Novel, Character, Schedule & News hub powered 100% by AniList API.",
+  "start_url": "/overanime/",
+  "scope": "/overanime/",
+  "display": "standalone",
+  "background_color": "#050507",
+  "theme_color": "#050507",
+  "icons": [
+    {
+      "src": "/overanime/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

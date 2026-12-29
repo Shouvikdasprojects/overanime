@@ -1,11 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
-  BookOpen,
+  CalendarClock,
   Check,
-  ChevronLeft,
-  ChevronRight,
+  ExternalLink,
   Film,
+  Heart,
   Play,
   Plus,
   Star,
@@ -14,62 +14,102 @@ import {
   X,
 } from 'lucide-react';
 import {
-  fetchSeriesAdaptations,
-  fetchSeriesDetail,
-  fetchSeriesEpisodes,
-  fetchSeriesRecommendations,
-  fetchSeriesTimeline,
+  fetchMediaBySlugOrId,
+  formatCountdown,
+  formatStatus,
   getBackdropImage,
-  getBestScore,
+  getCharacterHref,
   getDisplayTitle,
+  getFormatLabel,
+  getMediaHref,
+  getMediaYear,
   getPosterImage,
-  getReleaseYear,
-} from '../lib/aniNexusClient';
-import { isInWatchlist, toggleWatchlistItem, useBrowserLibrary } from '../lib/storage';
+  getScoreText,
+  getStaffHref,
+  getTrailerEmbedUrl,
+  getWatchHref,
+  stripHtml,
+} from '../lib/anilistClient';
+import {
+  getWatchlistEntry,
+  toggleFavoriteItem,
+  toggleWatchlistItem,
+  upsertWatchlistItem,
+  useBrowserLibrary,
+  type WatchStatus,
+} from '../lib/storage';
 import { showToast } from '../lib/toast';
-import type { EpisodeItem, FranchiseDetail, TimelinePart } from '../types/aninexus';
+import { SITE_URL, useSeo } from '../lib/seo';
+import type { AniListMediaDetail } from '../types/anilist';
+
+const STATUS_LABELS: Record<WatchStatus, string> = {
+  watching: 'Watching',
+  plan: 'Plan to Watch',
+  completed: 'Completed',
+  on_hold: 'On Hold',
+  dropped: 'Dropped',
+};
 
 export const AnimeDetailPage: React.FC = () => {
   const { slug = '' } = useParams();
   useBrowserLibrary();
 
-  const [detail, setDetail] = useState<FranchiseDetail | null>(null);
-  const [timeline, setTimeline] = useState<TimelinePart[]>([]);
-  const [episodes, setEpisodes] = useState<EpisodeItem[]>([]);
-  const [recommendations, setRecommendations] = useState<
-    NonNullable<FranchiseDetail['recommendations']>
-  >([]);
-  const [adaptations, setAdaptations] = useState<
-    Array<{ slug?: string; title?: string; type?: string; coverImage?: string }>
-  >([]);
+  const [detail, setDetail] = useState<AniListMediaDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
   const [showTrailer, setShowTrailer] = useState(false);
   const [muted, setMuted] = useState(true);
-  const epScrollerRef = useRef<HTMLDivElement>(null);
+
+  useSeo(
+    detail
+      ? {
+          title: `${getDisplayTitle(detail.title)} — Watch Trailer, Episodes, Cast & Info`,
+          description: stripHtml(detail.description) || `Explore ${getDisplayTitle(detail.title)} episodes, characters, voice actors, trailer and official streaming links on OverAnime.`,
+          image: getBackdropImage(detail),
+          path: `/anime/${slug}`,
+          type: detail.format === 'MOVIE' ? 'video.movie' : 'video.tv_show',
+          keywords: [getDisplayTitle(detail.title), detail.title.romaji || '', ...(detail.genres || []), 'anime', 'anilist'].filter(Boolean),
+          jsonLd: {
+            '@context': 'https://schema.org',
+            '@type': detail.format === 'MOVIE' ? 'Movie' : 'TVSeries',
+            name: getDisplayTitle(detail.title),
+            alternateName: detail.title.native || detail.title.romaji || undefined,
+            description: stripHtml(detail.description).slice(0, 300),
+            image: getPosterImage(detail),
+            genre: detail.genres || [],
+            url: `${SITE_URL}/anime/${slug}`,
+            aggregateRating: detail.averageScore
+              ? {
+                  '@type': 'AggregateRating',
+                  ratingValue: (detail.averageScore / 10).toFixed(1),
+                  bestRating: '10',
+                  ratingCount: detail.popularity || 100,
+                }
+              : undefined,
+          },
+        }
+      : {
+          title: 'Anime Details',
+          description: 'Explore anime details, characters, voice actors, trailer and official streaming links on OverAnime.',
+          path: `/anime/${slug}`,
+        }
+  );
 
   useEffect(() => {
     window.scrollTo(0, 0);
     setShowTrailer(false);
+    if (!slug) {
+      setError('Invalid anime.');
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     (async () => {
       setLoading(true);
       setError(null);
       try {
-        const [d, tl, epRes, recRes, adpRes] = await Promise.all([
-          fetchSeriesDetail(slug),
-          fetchSeriesTimeline(slug).catch(() => null),
-          fetchSeriesEpisodes(slug).catch(() => null),
-          fetchSeriesRecommendations(slug, 14).catch(() => null),
-          fetchSeriesAdaptations(slug).catch(() => null),
-        ]);
-        if (cancelled) return;
-        setDetail(d);
-        setTimeline(tl?.timeline || d.timeline || []);
-        setEpisodes(epRes?.episodes || tl?.timeline?.[0]?.episodes || []);
-        setRecommendations(recRes?.recommendations || d.recommendations || []);
-        setAdaptations(adpRes?.adaptations || []);
+        const d = await fetchMediaBySlugOrId(slug, 'ANIME');
+        if (!cancelled) setDetail(d);
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : 'Failed to load anime details.');
@@ -85,10 +125,15 @@ export const AnimeDetailPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#050507] pt-28 px-4 sm:px-8 max-w-[1440px] mx-auto space-y-6">
-        <div className="h-[52vh] rounded-3xl bg-white/[0.05] animate-pulse" />
-        <div className="h-10 w-72 rounded-xl bg-white/[0.05] animate-pulse" />
-        <div className="h-24 max-w-2xl rounded-2xl bg-white/[0.05] animate-pulse" />
+      <div className="min-h-screen bg-[#050507] pt-24 px-4 sm:px-8 max-w-[1440px] mx-auto space-y-6">
+        <div className="h-[48vh] rounded-3xl liquid-skeleton" />
+        <div className="flex flex-wrap gap-2">
+          <div className="h-7 w-20 liquid-skeleton liquid-skeleton--pill" />
+          <div className="h-7 w-24 liquid-skeleton liquid-skeleton--pill" />
+          <div className="h-7 w-16 liquid-skeleton liquid-skeleton--pill" />
+        </div>
+        <div className="h-10 w-72 rounded-xl liquid-skeleton" />
+        <div className="h-24 max-w-2xl rounded-2xl liquid-skeleton" />
       </div>
     );
   }
@@ -105,87 +150,131 @@ export const AnimeDetailPage: React.FC = () => {
     );
   }
 
-  const title = getDisplayTitle(detail.titles);
-  const backdrop = getBackdropImage(detail.images);
-  const poster = getPosterImage(detail.images);
-  const score = getBestScore(detail);
-  const year = getReleaseYear(detail);
-  const firstPart = timeline[0] || detail.timeline?.[0];
-  const trailer = firstPart?.trailer;
-  const saved = isInWatchlist(detail.slug, 'anime');
+  const title = getDisplayTitle(detail.title);
+  const backdrop = getBackdropImage(detail);
+  const poster = getPosterImage(detail);
+  const score = getScoreText(detail);
+  const year = getMediaYear(detail);
+  const format = getFormatLabel(detail);
+  const description = stripHtml(detail.description);
+  const trailerUrl = getTrailerEmbedUrl(detail.trailer, true, muted);
+  const entry = getWatchlistEntry(detail.id, 'anime');
+  const saved = Boolean(entry);
+  const isFav = Boolean(entry?.favorite);
+
+  const streamingLinks = (detail.externalLinks || []).filter(
+    (l) => l.type === 'STREAMING' || /crunchyroll|netflix|hidive|hulu|disney|amazon|youtube|bilibili/i.test(l.site)
+  );
+  const relations = detail.relations?.edges || [];
+  const characters = detail.characters?.edges || [];
+  const recs = (detail.recommendations?.nodes || [])
+    .map((n) => n.mediaRecommendation)
+    .filter((m): m is NonNullable<typeof m> => Boolean(m));
+
+  const baseItem = {
+    id: detail.id,
+    mediaType: 'anime' as const,
+    title,
+    poster,
+    format,
+    year,
+    score,
+    totalUnits: detail.episodes ?? null,
+  };
 
   const handleToggleSave = () => {
-    const added = toggleWatchlistItem({
-      slug: detail.slug,
-      mediaType: 'anime',
-      title,
-      poster,
-      format: firstPart?.format || 'TV',
-      year,
-      score,
-    });
+    const added = toggleWatchlistItem(baseItem);
     showToast(
-      added ? `Saved "${title}" to your browser watchlist.` : `Removed "${title}" from watchlist.`,
+      added ? `Saved "${title}" to your library.` : `Removed "${title}" from library.`,
       added ? 'success' : 'default'
     );
   };
 
-  const scrollEpisodes = (dir: number) => {
-    epScrollerRef.current?.scrollBy({ left: dir * 640, behavior: 'smooth' });
+  const handleFavorite = () => {
+    const fav = toggleFavoriteItem(baseItem);
+    showToast(fav ? `Added "${title}" to favorites.` : `Removed from favorites.`, fav ? 'success' : 'default');
+  };
+
+  const handleStatusChange = (status: WatchStatus) => {
+    upsertWatchlistItem({
+      ...baseItem,
+      status,
+      progress:
+        status === 'completed' && detail.episodes
+          ? detail.episodes
+          : entry?.progress ?? 0,
+      favorite: entry?.favorite ?? false,
+    });
+    showToast(`Status set to ${STATUS_LABELS[status]}`, 'success');
+  };
+
+  const handleIncrementProgress = () => {
+    const max = detail.episodes ?? 9999;
+    const next = Math.min(max, (entry?.progress ?? 0) + 1);
+    upsertWatchlistItem({
+      ...baseItem,
+      status: detail.episodes && next >= detail.episodes ? 'completed' : 'watching',
+      progress: next,
+      favorite: entry?.favorite ?? false,
+    });
+    showToast(`Progress updated: Ep ${next}${detail.episodes ? ` / ${detail.episodes}` : ''}`, 'success');
   };
 
   return (
-    <div className="animate-page-enter min-h-screen bg-[#050507]">
+    <div className="animate-page-enter min-h-screen bg-[#050507] pb-16">
       {/* Hero Backdrop */}
-      <section className="relative min-h-[70svh] flex items-end overflow-hidden pt-24 pb-12">
+      <section className="relative min-h-[64svh] flex items-end overflow-hidden pt-24 pb-10">
         <img
           src={backdrop}
           alt={title}
-          className="absolute inset-0 h-full w-full object-cover opacity-55"
+          className="absolute inset-0 h-full w-full object-cover opacity-50"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#050507] via-[#050507]/70 to-[#050507]/55" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#050507] via-[#050507]/72 to-[#050507]/55" />
         <div className="absolute inset-0 bg-gradient-to-r from-[#050507]/95 via-[#050507]/60 to-transparent" />
 
-        <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
-          <div className="lg:col-span-8 space-y-4 details-fade-up">
+        <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-7 items-end">
+          <div className="lg:col-span-8 space-y-4">
             {/* Genre Pills */}
             <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-200">
-              {(detail.classification?.genres || []).slice(0, 5).map((g) => (
-                <span
-                  key={g.name}
-                  className="rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 backdrop-blur-md"
+              {(detail.genres || []).slice(0, 5).map((g) => (
+                <Link
+                  key={g}
+                  to={`/catalog/discover?genre=${encodeURIComponent(g)}&type=anime`}
+                  className="rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 hover:bg-white/15 transition"
                 >
-                  {g.name}
-                </span>
+                  {g}
+                </Link>
               ))}
               {score && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/30 bg-amber-400/10 px-3 py-1 text-amber-300">
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/30 bg-amber-400/10 px-3 py-1 text-amber-300 font-semibold">
                   <Star className="h-3.5 w-3.5 fill-amber-300" />
                   {score}
                 </span>
               )}
+              {detail.nextAiringEpisode && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/40 bg-sky-400/15 px-3 py-1 text-sky-200 font-semibold">
+                  <CalendarClock className="h-3.5 w-3.5" />
+                  Ep {detail.nextAiringEpisode.episode} in{' '}
+                  {formatCountdown(detail.nextAiringEpisode.timeUntilAiring)}
+                </span>
+              )}
             </div>
 
-            {detail.images?.logo ? (
-              <img
-                src={detail.images.logo}
-                alt={title}
-                className="max-h-24 w-auto object-contain"
-              />
-            ) : (
-              <h1 className="font-heading text-4xl sm:text-5xl md:text-6xl text-white">
-                {title}
-              </h1>
+            <h1 className="font-heading text-4xl sm:text-5xl md:text-6xl text-white">
+              {title}
+            </h1>
+            {detail.title.native && detail.title.native !== title && (
+              <p className="text-sm text-zinc-400">{detail.title.native}</p>
             )}
 
             {/* Action Buttons */}
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <Link
-                to={`/watch/${detail.slug}?ep=1&language=sub`}
+                to={getWatchHref(detail, 1, 'sub')}
                 className="glass-btn glass-btn--bright px-6 py-3 text-sm font-semibold"
               >
                 <Play className="h-4 w-4 fill-current" />
-                Play
+                Watch Trailer &amp; Guide
               </Link>
 
               <button
@@ -196,10 +285,21 @@ export const AnimeDetailPage: React.FC = () => {
                 }`}
               >
                 {saved ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-                {saved ? 'Saved in Browser' : 'Watch Later'}
+                {saved ? 'Saved' : 'Save'}
               </button>
 
-              {trailer?.embedUrl && (
+              <button
+                type="button"
+                onClick={handleFavorite}
+                aria-label={isFav ? 'Remove favorite' : 'Add to favorites'}
+                className={`glass-btn h-11 w-11 p-0 cursor-pointer ${
+                  isFav ? '!border-rose-400/60 !bg-rose-500/20 !text-rose-300' : ''
+                }`}
+              >
+                <Heart className={`h-4 w-4 ${isFav ? 'fill-current' : ''}`} />
+              </button>
+
+              {trailerUrl && (
                 <button
                   type="button"
                   onClick={() => setShowTrailer((v) => !v)}
@@ -213,7 +313,7 @@ export const AnimeDetailPage: React.FC = () => {
                   ) : (
                     <>
                       <Film className="h-4 w-4 text-sky-300" />
-                      Watch Trailer
+                      Trailer
                     </>
                   )}
                 </button>
@@ -231,42 +331,101 @@ export const AnimeDetailPage: React.FC = () => {
               )}
             </div>
 
-            {detail.overview && (
-              <p className="text-sm sm:text-base text-zinc-300 leading-relaxed max-w-2xl">
-                {detail.overview.replace(/<[^>]+>/g, '')}
+            {/* Personal Local Tracker */}
+            <div className="flex flex-wrap items-center gap-2 pt-2">
+              <select
+                aria-label="Personal tracking status"
+                value={entry?.status || ''}
+                onChange={(e) => {
+                  if (e.target.value) handleStatusChange(e.target.value as WatchStatus);
+                }}
+                className="rounded-full border border-white/15 bg-black/60 px-3.5 py-1.5 text-xs text-white focus:border-sky-400 focus:outline-none"
+              >
+                <option value="">Track status...</option>
+                {(Object.keys(STATUS_LABELS) as WatchStatus[]).map((k) => (
+                  <option key={k} value={k}>
+                    {STATUS_LABELS[k]}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={handleIncrementProgress}
+                className="rounded-full border border-sky-400/35 bg-sky-400/15 px-3.5 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-400/25 cursor-pointer transition active:scale-95"
+              >
+                +1 Ep ({entry?.progress ?? 0}
+                {detail.episodes ? ` / ${detail.episodes}` : ''})
+              </button>
+            </div>
+
+            {description && (
+              <p className="text-sm sm:text-base text-zinc-300 leading-relaxed max-w-2xl whitespace-pre-line">
+                {description}
               </p>
             )}
           </div>
 
-          {/* Right Metadata Glass Box */}
+          {/* Metadata Glass Box */}
           <div className="lg:col-span-4">
             <div className="glass-surface rounded-3xl p-5 grid grid-cols-2 gap-4 text-xs sm:text-sm">
               <div>
                 <p className="text-zinc-400 text-xs uppercase tracking-wider">Status</p>
-                <p className="mt-1 font-medium text-white">{firstPart?.status || 'Completed'}</p>
+                <p className="mt-1 font-medium text-white">{formatStatus(detail.status)}</p>
               </div>
               <div>
                 <p className="text-zinc-400 text-xs uppercase tracking-wider">Format</p>
-                <p className="mt-1 font-medium text-white">{firstPart?.format || 'TV'}</p>
+                <p className="mt-1 font-medium text-white">{format}</p>
               </div>
               <div>
                 <p className="text-zinc-400 text-xs uppercase tracking-wider">Episodes</p>
-                <p className="mt-1 font-medium text-white">
-                  {detail.totalEpisodes || episodes.length || firstPart?.episodeCount || '—'}
-                </p>
+                <p className="mt-1 font-medium text-white">{detail.episodes ?? '—'}</p>
               </div>
               <div>
                 <p className="text-zinc-400 text-xs uppercase tracking-wider">Duration</p>
                 <p className="mt-1 font-medium text-white">
-                  {firstPart?.durationMinutes ? `${firstPart.durationMinutes} min` : '24 min'}
+                  {detail.duration ? `${detail.duration} min` : '—'}
                 </p>
               </div>
-              {detail.studios && detail.studios.length > 0 && (
+              <div>
+                <p className="text-zinc-400 text-xs uppercase tracking-wider">Season</p>
+                <p className="mt-1 font-medium text-white">
+                  {detail.season && detail.seasonYear
+                    ? `${detail.season} ${detail.seasonYear}`
+                    : year ?? '—'}
+                </p>
+              </div>
+              <div>
+                <p className="text-zinc-400 text-xs uppercase tracking-wider">Favorites</p>
+                <p className="mt-1 font-medium text-white">
+                  {detail.favourites ? detail.favourites.toLocaleString() : '—'}
+                </p>
+              </div>
+              {detail.studios?.nodes && detail.studios.nodes.length > 0 && (
                 <div className="col-span-2 border-t border-white/10 pt-3">
                   <p className="text-zinc-400 text-xs uppercase tracking-wider">Studios</p>
                   <p className="mt-1 font-medium text-sky-200">
-                    {detail.studios.map((s) => s.name).join(', ')}
+                    {detail.studios.nodes.map((s) => s.name).join(', ')}
                   </p>
+                </div>
+              )}
+              {streamingLinks.length > 0 && (
+                <div className="col-span-2 border-t border-white/10 pt-3 space-y-2">
+                  <p className="text-zinc-400 text-xs uppercase tracking-wider">Where to Watch</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {streamingLinks.slice(0, 6).map((l) => (
+                      <a
+                        key={l.id}
+                        href={l.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[11px] text-sky-200 hover:bg-white/15"
+                      >
+                        {l.site}
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -274,15 +433,12 @@ export const AnimeDetailPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Inline Trailer Modal/Panel */}
-      {showTrailer && (trailer?.embedUrl?.trim() || trailer?.id?.trim()) && (
-        <section className="mx-auto max-w-[1440px] px-4 sm:px-8 pb-8 details-fade-up">
+      {/* Inline Trailer */}
+      {showTrailer && trailerUrl && (
+        <section className="mx-auto max-w-[1440px] px-4 sm:px-8 pb-8">
           <div className="overflow-hidden rounded-3xl border border-white/15 bg-black shadow-2xl aspect-video max-h-[540px] w-full">
             <iframe
-              src={`${
-                trailer.embedUrl?.trim() ||
-                `https://www.youtube.com/embed/${trailer.id?.trim()}`
-              }?autoplay=1&mute=${muted ? 1 : 0}&rel=0`}
+              src={trailerUrl}
               title={`${title} Official Trailer`}
               allow="autoplay; encrypted-media; picture-in-picture"
               allowFullScreen
@@ -292,71 +448,96 @@ export const AnimeDetailPage: React.FC = () => {
         </section>
       )}
 
-      {/* Episodes Horizontal Carousel */}
-      {episodes.length > 0 && (
+      {/* Characters & Voice Actors */}
+      {characters.length > 0 && (
         <section className="mx-auto max-w-[1440px] px-4 sm:px-8 py-6">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-heading text-2xl sm:text-3xl text-white">
-              Episodes ({episodes.length})
-            </h2>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => scrollEpisodes(-1)}
-                aria-label="Scroll episodes left"
-                className="glass-btn h-8 w-8 p-0 cursor-pointer"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollEpisodes(1)}
-                aria-label="Scroll episodes right"
-                className="glass-btn h-8 w-8 p-0 cursor-pointer"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
+          <h2 className="font-heading text-2xl sm:text-3xl text-white mb-4">
+            Characters &amp; Cast
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {characters.slice(0, 12).map((edge, idx) => {
+              const va = edge.voiceActors?.[0];
+              return (
+                <div
+                  key={edge.id ?? idx}
+                  className="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#0b0b12] p-2.5 hover:border-sky-400/35 transition"
+                >
+                  <Link
+                    to={getCharacterHref(edge.node)}
+                    className="flex items-center gap-2.5 min-w-0 flex-1 group"
+                  >
+                    {edge.node.image?.large && (
+                      <img
+                        src={edge.node.image.large}
+                        alt={edge.node.name.full || 'Character'}
+                        loading="lazy"
+                        className="h-14 w-11 rounded-lg object-cover shrink-0"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-white truncate group-hover:text-sky-300 transition-colors">
+                        {edge.node.name.full}
+                      </p>
+                      <p className="text-[10px] text-zinc-400 uppercase">{edge.role}</p>
+                    </div>
+                  </Link>
+                  {va && (
+                    <Link
+                      to={getStaffHref(va)}
+                      className="flex items-center gap-2 min-w-0 text-right group"
+                    >
+                      <div className="min-w-0 hidden sm:block">
+                        <p className="text-[11px] text-zinc-200 truncate group-hover:text-sky-300 transition-colors">
+                          {va.name.full}
+                        </p>
+                        <p className="text-[10px] text-zinc-500">JP Cast</p>
+                      </div>
+                      {va.image?.medium && (
+                        <img
+                          src={va.image.medium}
+                          alt={va.name.full || 'Voice actor'}
+                          loading="lazy"
+                          className="h-12 w-9 rounded-lg object-cover shrink-0"
+                        />
+                      )}
+                    </Link>
+                  )}
+                </div>
+              );
+            })}
           </div>
+        </section>
+      )}
 
-          <div
-            ref={epScrollerRef}
-            className="no-scrollbar flex gap-4 overflow-x-auto pb-2 scroll-smooth snap-x"
-          >
-            {episodes.slice(0, 40).map((ep) => {
-              const epTitle =
-                typeof ep.title === 'string'
-                  ? ep.title
-                  : ep.title?.english || ep.title?.romaji || `Episode ${ep.episodeNumber}`;
+      {/* Relations / Watch Order */}
+      {relations.length > 0 && (
+        <section className="mx-auto max-w-[1440px] px-4 sm:px-8 py-6">
+          <h2 className="font-heading text-2xl sm:text-3xl text-white mb-4">
+            Relations &amp; Watch Order
+          </h2>
+          <div className="no-scrollbar flex gap-3.5 overflow-x-auto pb-2 snap-x">
+            {relations.slice(0, 18).map((rel, idx) => {
+              const targetPath = getMediaHref(rel.node);
               return (
                 <Link
-                  key={`${ep.season || 1}-${ep.episodeNumber}`}
-                  to={`/watch/${detail.slug}?ep=${ep.episodeNumber}&language=sub`}
-                  className="group w-[240px] sm:w-[270px] shrink-0 snap-start rounded-2xl border border-white/10 bg-[#0b0b11] overflow-hidden transition hover:-translate-y-1 hover:border-white/25"
+                  key={rel.id ?? idx}
+                  to={targetPath}
+                  className="w-[140px] sm:w-[165px] shrink-0 snap-start group"
                 >
-                  <div className="relative aspect-video overflow-hidden bg-zinc-900">
+                  <div className="poster-card relative aspect-[2/3] overflow-hidden rounded-2xl">
                     <img
-                      src={ep.thumbnail || backdrop}
-                      alt={epTitle}
+                      src={getPosterImage(rel.node)}
+                      alt={getDisplayTitle(rel.node.title)}
                       loading="lazy"
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      className="h-full w-full object-cover"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-                    <div className="absolute top-2 left-2 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur-md">
-                      E{ep.episodeNumber}
-                    </div>
-                    {ep.durationMinutes && (
-                      <div className="absolute top-2 right-2 rounded-full bg-black/70 px-2 py-0.5 text-[11px] text-zinc-200 backdrop-blur-md">
-                        {ep.durationMinutes}m
-                      </div>
-                    )}
+                    <span className="absolute top-2 left-2 rounded-full bg-black/75 border border-white/15 px-2 py-0.5 text-[9px] font-bold uppercase text-sky-200">
+                      {(rel.relationType || rel.node.format || '').replace(/_/g, ' ')}
+                    </span>
                   </div>
-                  <div className="p-3 space-y-1">
-                    <p className="text-sm font-medium text-white line-clamp-1">{epTitle}</p>
-                    {ep.synopsis && (
-                      <p className="text-xs text-zinc-400 line-clamp-2">{ep.synopsis}</p>
-                    )}
-                  </div>
+                  <p className="mt-2 text-xs font-medium text-zinc-200 line-clamp-1 group-hover:text-white">
+                    {getDisplayTitle(rel.node.title)}
+                  </p>
                 </Link>
               );
             })}
@@ -364,109 +545,29 @@ export const AnimeDetailPage: React.FC = () => {
         </section>
       )}
 
-      {/* Seasons / Timeline */}
-      {timeline.length > 0 && (
-        <section className="mx-auto max-w-[1440px] px-4 sm:px-8 py-6">
-          <h2 className="font-heading text-2xl sm:text-3xl text-white uppercase mb-4">
-            Seasons &amp; Watch Order
-          </h2>
-          <div className="no-scrollbar flex gap-4 overflow-x-auto pb-2">
-            {timeline.map((part, idx) => (
-              <Link
-                key={part.partId || idx}
-                to={`/watch/${detail.slug}?ep=1&language=sub`}
-                className="w-[155px] sm:w-[180px] shrink-0 rounded-2xl border border-white/10 bg-[#0b0b11] overflow-hidden transition hover:-translate-y-1 hover:border-white/25"
-              >
-                <div className="relative aspect-[2/3]">
-                  <img
-                    src={part.images?.poster || poster}
-                    alt={part.partName || `Part ${idx + 1}`}
-                    className="h-full w-full object-cover"
-                  />
-                  <span
-                    className={`absolute top-2.5 left-2.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                      idx === 0
-                        ? 'bg-white text-zinc-950'
-                        : 'bg-black/75 text-zinc-200 border border-white/15'
-                    }`}
-                  >
-                    {idx === 0 ? 'Part 1' : `Part ${idx + 1}`}
-                  </span>
-                </div>
-                <div className="p-2.5">
-                  <p className="text-xs font-medium text-white line-clamp-2">
-                    {part.partName || `Season ${idx + 1}`}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-zinc-400">
-                    {[part.format, part.year, part.episodeCount ? `${part.episodeCount} ep` : null]
-                      .filter(Boolean)
-                      .join(' • ')}
-                  </p>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Source Manga / Light Novel Adaptations */}
-      {adaptations.length > 0 && (
-        <section className="mx-auto max-w-[1440px] px-4 sm:px-8 py-6">
-          <h2 className="font-heading text-2xl sm:text-3xl text-white mb-4 flex items-center gap-2">
-            <BookOpen className="h-5 w-5 text-sky-400" />
-            Source Manga &amp; Novels
-          </h2>
-          <div className="flex flex-wrap gap-4">
-            {adaptations.map((ad, i) => (
-              <Link
-                key={ad.slug || i}
-                to={ad.slug ? `/manga/${ad.slug}` : '/manga'}
-                className="flex items-center gap-3 rounded-2xl glass-surface p-3 hover:border-sky-400/40 transition max-w-xs"
-              >
-                {ad.coverImage && (
-                  <img
-                    src={ad.coverImage}
-                    alt={ad.title || 'Adaptation'}
-                    className="h-16 w-11 rounded-lg object-cover shrink-0"
-                  />
-                )}
-                <div className="min-w-0">
-                  <p className="text-xs uppercase tracking-wider text-sky-300">
-                    {ad.type || 'SOURCE'}
-                  </p>
-                  <p className="text-sm font-medium text-white truncate">
-                    {ad.title || ad.slug}
-                  </p>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
       {/* Recommended Anime */}
-      {recommendations.length > 0 && (
+      {recs.length > 0 && (
         <section className="mx-auto max-w-[1440px] px-4 sm:px-8 py-6">
           <h2 className="font-heading text-2xl sm:text-3xl text-white mb-4">
             Recommended Anime
           </h2>
-          <div className="no-scrollbar flex gap-4 overflow-x-auto pb-2">
-            {recommendations.map((rec) => (
+          <div className="no-scrollbar flex gap-3.5 overflow-x-auto pb-2 snap-x">
+            {recs.map((rec) => (
               <Link
-                key={rec.targetSlug}
-                to={`/anime/${rec.targetSlug}`}
-                className="w-[145px] sm:w-[170px] shrink-0 group"
+                key={rec.id}
+                to={getMediaHref(rec)}
+                className="w-[140px] sm:w-[168px] shrink-0 snap-start group"
               >
                 <div className="poster-card aspect-[2/3] overflow-hidden rounded-2xl">
                   <img
-                    src={rec.targetPoster || poster}
-                    alt={rec.targetTitle}
+                    src={getPosterImage(rec)}
+                    alt={getDisplayTitle(rec.title)}
                     loading="lazy"
                     className="h-full w-full object-cover"
                   />
                 </div>
                 <p className="mt-2 text-xs sm:text-sm font-medium text-zinc-200 line-clamp-1 group-hover:text-white">
-                  {rec.targetTitle}
+                  {getDisplayTitle(rec.title)}
                 </p>
               </Link>
             ))}

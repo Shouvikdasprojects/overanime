@@ -3,61 +3,59 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bookmark,
   BookOpen,
+  CalendarClock,
+  Compass,
   Database,
   Dices,
   Film,
-  Menu,
+  LogIn,
+  Newspaper,
   Search,
-  X,
 } from 'lucide-react';
 import { OverAnimeLogo } from './OverAnimeLogo';
 import { useBrowserLibrary } from '../lib/storage';
-import { fetchTopAnime } from '../lib/aniNexusClient';
+import { useAuth } from '../lib/auth';
+import { usePrefs } from '../lib/prefs';
+import { fetchRandomAnime, getMediaHref } from '../lib/anilistClient';
 import { showToast } from '../lib/toast';
 
 interface NavbarProps {
   onOpenSearch: () => void;
+  onOpenAuth: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ onOpenSearch }) => {
+export const Navbar: React.FC<NavbarProps> = ({ onOpenSearch, onOpenAuth }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const [compact, setCompact] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [rolling, setRolling] = useState(false);
   const { watchlist } = useBrowserLibrary();
+  const { user } = useAuth();
+  const { titleLang, toggleTitleLang } = usePrefs();
 
   useEffect(() => {
-    const onScroll = () => setCompact(window.scrollY > 36);
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        setCompact(window.scrollY > 36);
+        ticking = false;
+      });
+    };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [location.pathname]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (
-        e.key === '/' &&
-        document.activeElement?.tagName !== 'INPUT' &&
-        document.activeElement?.tagName !== 'TEXTAREA'
-      ) {
-        e.preventDefault();
-        onOpenSearch();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onOpenSearch]);
-
   const isAnimeActive =
     location.pathname === '/' ||
-    location.pathname.startsWith('/anime') ||
-    location.pathname.startsWith('/watch/') ||
-    location.pathname.startsWith('/catalog');
+    location.pathname === '/anime' ||
+    location.pathname.startsWith('/anime/') ||
+    location.pathname.startsWith('/watch/');
+  const isDiscoverActive = location.pathname.startsWith('/catalog');
+  const isScheduleActive = location.pathname.startsWith('/schedule');
+  const isNewsActive = location.pathname.startsWith('/news');
   const isMangaActive = location.pathname.startsWith('/manga');
   const isWatchlistActive = location.pathname.startsWith('/watchlist');
   const isDataActive = location.pathname.startsWith('/data');
@@ -66,12 +64,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSearch }) => {
     if (rolling) return;
     setRolling(true);
     try {
-      const res = await fetchTopAnime('popular', 30, 1);
-      const list = res.franchises || [];
-      if (list.length > 0) {
-        const pick = list[Math.floor(Math.random() * list.length)];
-        navigate(`/anime/${pick.slug}`);
-      }
+      const pick = await fetchRandomAnime();
+      if (pick) navigate(getMediaHref(pick));
     } catch {
       showToast('Could not fetch random title right now.');
     } finally {
@@ -80,172 +74,226 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSearch }) => {
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 px-3 sm:px-6 pt-[max(0.75rem,env(safe-area-inset-top))] pointer-events-none">
-      <div className="mx-auto max-w-6xl flex flex-col items-center">
-        <nav
-          aria-label="Primary navigation"
-          className={`nav-enter nav-pill pointer-events-auto flex items-center justify-between w-full gap-2 px-3 sm:px-4 ${
-            compact ? 'nav-pill--compact h-[44px]' : 'h-[48px] sm:h-[52px]'
-          }`}
-        >
-          {/* Left: Brand */}
-          <Link
-            to="/anime"
-            className="flex items-center shrink-0 rounded-full py-1 pr-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
-            aria-label="OverAnime Home"
+    <>
+      <header className="fixed top-0 left-0 right-0 z-50 px-3 sm:px-6 pt-[max(0.85rem,env(safe-area-inset-top))] pointer-events-none">
+        <div className="mx-auto max-w-7xl flex flex-col items-center">
+          <nav
+            aria-label="Primary navigation"
+            className={`nav-pill pointer-events-auto flex items-center justify-between w-full gap-3 px-4 sm:px-6 ${
+              compact ? 'nav-pill--compact h-[54px]' : 'h-[58px] sm:h-[64px]'
+            }`}
           >
-            <OverAnimeLogo size="sm" />
-          </Link>
-
-          {/* Center: Navigation Links (Desktop & Tablet) */}
-          <div className="hidden md:flex items-center gap-1 rounded-full bg-white/[0.04] p-1 border border-white/[0.06]">
+            {/* Left: Brand */}
             <Link
               to="/anime"
-              className={`nav-chip inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium ${
-                isAnimeActive
-                  ? 'bg-white text-zinc-950 shadow-sm'
-                  : 'text-zinc-300 hover:text-white hover:bg-white/10'
-              }`}
+              className="flex items-center shrink-0 rounded-full py-1.5 pr-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+              aria-label="OverAnime Home"
             >
-              <Film className="h-3.5 w-3.5" />
-              Anime
+              <OverAnimeLogo size="md" />
             </Link>
 
-            <Link
-              to="/manga"
-              className={`nav-chip inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium ${
-                isMangaActive
-                  ? 'bg-white text-zinc-950 shadow-sm'
-                  : 'text-zinc-300 hover:text-white hover:bg-white/10'
-              }`}
-            >
-              <BookOpen className="h-3.5 w-3.5" />
-              Manga &amp; Novels
-            </Link>
+            {/* Center: Desktop Nav */}
+            <div className="hidden lg:flex items-center gap-1 rounded-full bg-white/[0.05] p-1.5 border border-white/[0.08]">
+              <Link
+                to="/anime"
+                className={`nav-chip inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium ${
+                  isAnimeActive
+                    ? 'bg-white text-zinc-950 shadow-sm'
+                    : 'text-zinc-300 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                <Film className="h-4 w-4" />
+                Anime
+              </Link>
 
-            <Link
-              to="/watchlist"
-              className={`nav-chip inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium ${
-                isWatchlistActive
-                  ? 'bg-white text-zinc-950 shadow-sm'
-                  : 'text-zinc-300 hover:text-white hover:bg-white/10'
-              }`}
-            >
-              <Bookmark className="h-3.5 w-3.5" />
-              Saved
-              {watchlist.length > 0 && (
-                <span
-                  className={`ml-0.5 rounded-full px-1.5 py-0.2 text-[10px] font-semibold ${
-                    isWatchlistActive ? 'bg-zinc-900 text-white' : 'bg-sky-400/20 text-sky-300'
-                  }`}
-                >
-                  {watchlist.length}
-                </span>
-              )}
-            </Link>
+              <Link
+                to="/catalog/discover"
+                className={`nav-chip inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium ${
+                  isDiscoverActive
+                    ? 'bg-white text-zinc-950 shadow-sm'
+                    : 'text-zinc-300 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                <Compass className="h-4 w-4" />
+                Discover
+              </Link>
 
-            <Link
-              to="/data"
-              className={`nav-chip inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium ${
-                isDataActive
-                  ? 'bg-sky-400 text-zinc-950 shadow-sm font-semibold'
-                  : 'text-sky-300 hover:text-white hover:bg-sky-400/15'
-              }`}
-            >
-              <Database className="h-3.5 w-3.5" />
-              Data
-            </Link>
-          </div>
+              <Link
+                to="/schedule"
+                className={`nav-chip inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium ${
+                  isScheduleActive
+                    ? 'bg-white text-zinc-950 shadow-sm'
+                    : 'text-zinc-300 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                <CalendarClock className="h-4 w-4" />
+                Schedule
+              </Link>
 
-          {/* Right: Search, Random & Mobile Menu */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={onOpenSearch}
-              aria-label="Search anime and manga (shortcut /)"
-              className="nav-chip inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-xs text-zinc-200 hover:bg-white/15 hover:text-white cursor-pointer"
-            >
-              <Search className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Search</span>
-              <kbd className="hidden lg:inline-block rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-zinc-400">
-                /
-              </kbd>
-            </button>
+              <Link
+                to="/news"
+                className={`nav-chip inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium ${
+                  isNewsActive
+                    ? 'bg-white text-zinc-950 shadow-sm'
+                    : 'text-zinc-300 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                <Newspaper className="h-4 w-4" />
+                News
+              </Link>
 
-            <button
-              type="button"
-              onClick={handleRandom}
-              disabled={rolling}
-              title="Random Anime"
-              aria-label="Open a random popular anime"
-              className="nav-chip inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-zinc-200 hover:bg-white/15 hover:text-white cursor-pointer disabled:opacity-50"
-            >
-              <Dices className={`h-4 w-4 ${rolling ? 'animate-spin' : ''}`} />
-            </button>
+              <Link
+                to="/manga"
+                className={`nav-chip inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium ${
+                  isMangaActive
+                    ? 'bg-white text-zinc-950 shadow-sm'
+                    : 'text-zinc-300 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                <BookOpen className="h-4 w-4" />
+                Manga
+              </Link>
 
-            <button
-              type="button"
-              onClick={() => setMobileOpen((v) => !v)}
-              aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              aria-expanded={mobileOpen}
-              className="md:hidden nav-chip inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-zinc-200 hover:bg-white/15"
-            >
-              {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-            </button>
-          </div>
-        </nav>
-
-        {/* Mobile / Tablet Dropdown Menu */}
-        {mobileOpen && (
-          <div className="md:hidden pointer-events-auto mt-2 w-full rounded-3xl border border-white/15 bg-[#0a0a10]/95 backdrop-blur-2xl shadow-[0_24px_60px_rgba(0,0,0,0.85)] p-3 flex flex-col gap-1.5 search-panel-in">
-            <Link
-              to="/anime"
-              className={`flex items-center gap-2.5 rounded-2xl px-4 py-2.5 text-sm font-medium ${
-                isAnimeActive ? 'bg-white text-zinc-950' : 'text-zinc-200 hover:bg-white/10'
-              }`}
-            >
-              <Film className="h-4 w-4" />
-              Anime Library
-            </Link>
-            <Link
-              to="/manga"
-              className={`flex items-center gap-2.5 rounded-2xl px-4 py-2.5 text-sm font-medium ${
-                isMangaActive ? 'bg-white text-zinc-950' : 'text-zinc-200 hover:bg-white/10'
-              }`}
-            >
-              <BookOpen className="h-4 w-4" />
-              Manga, Manhwa &amp; Novels
-            </Link>
-            <Link
-              to="/watchlist"
-              className={`flex items-center justify-between rounded-2xl px-4 py-2.5 text-sm font-medium ${
-                isWatchlistActive ? 'bg-white text-zinc-950' : 'text-zinc-200 hover:bg-white/10'
-              }`}
-            >
-              <span className="flex items-center gap-2.5">
+              <Link
+                to="/watchlist"
+                className={`nav-chip inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium ${
+                  isWatchlistActive
+                    ? 'bg-white text-zinc-950 shadow-sm'
+                    : 'text-zinc-300 hover:text-white hover:bg-white/10'
+                }`}
+              >
                 <Bookmark className="h-4 w-4" />
-                Saved in Browser
-              </span>
-              {watchlist.length > 0 && (
-                <span className="rounded-full bg-sky-400/20 px-2 py-0.5 text-xs text-sky-300">
-                  {watchlist.length}
-                </span>
-              )}
-            </Link>
-            <Link
-              to="/data"
-              className={`flex items-center gap-2.5 rounded-2xl px-4 py-2.5 text-sm font-medium ${
-                isDataActive
-                  ? 'bg-sky-400 text-zinc-950'
-                  : 'text-sky-300 hover:bg-sky-400/15'
-              }`}
-            >
-              <Database className="h-4 w-4" />
-              Data Credits (AniNexus)
-            </Link>
-          </div>
-        )}
-      </div>
-    </header>
+                Saved
+                {watchlist.length > 0 && (
+                  <span
+                    className={`rounded-full px-1.5 text-[10px] font-semibold ${
+                      isWatchlistActive ? 'bg-zinc-900 text-white' : 'bg-sky-400/20 text-sky-300'
+                    }`}
+                  >
+                    {watchlist.length}
+                  </span>
+                )}
+              </Link>
+
+              <Link
+                to="/data"
+                className={`nav-chip inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium ${
+                  isDataActive
+                    ? 'bg-sky-400 text-zinc-950 shadow-sm font-semibold'
+                    : 'text-sky-300 hover:text-white hover:bg-sky-400/15'
+                }`}
+              >
+                <Database className="h-4 w-4" />
+                API
+              </Link>
+            </div>
+
+            {/* Right: Search, Random, Profile/Login */}
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={onOpenSearch}
+                aria-label="Search anime and manga (shortcut /)"
+                className="nav-chip inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-3.5 py-2 text-[13px] text-zinc-100 hover:bg-white/15 hover:text-white cursor-pointer"
+              >
+                <Search className="h-4 w-4" />
+                <span className="hidden sm:inline">Search</span>
+                <kbd className="hidden xl:inline-block rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-zinc-300">
+                  /
+                </kbd>
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleTitleLang}
+                title={titleLang === 'english' ? 'Switch to Romaji (JP) titles' : 'Switch to English titles'}
+                aria-label="Toggle title language"
+                className="nav-chip hidden sm:inline-flex h-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.08] px-3 text-xs font-bold tracking-wide text-sky-200 hover:bg-white/15 hover:text-white cursor-pointer"
+              >
+                {titleLang === 'english' ? 'EN' : 'JP'}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleRandom}
+                disabled={rolling}
+                title="Random Anime"
+                aria-label="Open a random popular anime"
+                className="nav-chip inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.08] text-zinc-100 hover:bg-white/15 hover:text-white cursor-pointer disabled:opacity-50"
+              >
+                <Dices className={`h-4 w-4 ${rolling ? 'animate-spin' : ''}`} />
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                aria-label={user ? `Profile: ${user.name}` : 'Sign in locally'}
+                className="nav-chip inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] pl-1.5 pr-3 py-1.5 text-[13px] font-medium text-white hover:bg-white/15 cursor-pointer"
+              >
+                {user ? (
+                  <>
+                    <span
+                      className="h-7 w-7 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0"
+                      style={{ backgroundColor: user.avatarColor }}
+                    >
+                      {user.name.slice(0, 1).toUpperCase()}
+                    </span>
+                    <span className="hidden sm:inline max-w-[88px] truncate">{user.name}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="h-7 w-7 rounded-full bg-sky-400/20 text-sky-300 flex items-center justify-center shrink-0">
+                      <LogIn className="h-4 w-4" />
+                    </span>
+                    <span className="hidden sm:inline">Sign In</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </nav>
+        </div>
+      </header>
+
+      {/* Mobile & Tablet Thumb-Friendly Bottom Navigation Bar */}
+      <nav
+        aria-label="Mobile navigation"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-50 border-t border-white/12 bg-[#07070c]/95 backdrop-blur-md mobile-bottom-pad"
+      >
+        <div className="mx-auto grid max-w-lg grid-cols-5 px-1 pt-1.5 pb-1">
+          {[
+            { to: '/anime', label: 'Anime', icon: Film, active: isAnimeActive },
+            { to: '/catalog/discover', label: 'Discover', icon: Compass, active: isDiscoverActive },
+            { to: '/schedule', label: 'Schedule', icon: CalendarClock, active: isScheduleActive },
+            { to: '/manga', label: 'Manga', icon: BookOpen, active: isMangaActive },
+            {
+              to: '/watchlist',
+              label: 'Saved',
+              icon: Bookmark,
+              active: isWatchlistActive,
+              badge: watchlist.length,
+            },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-medium transition active:scale-90 ${
+                  item.active ? 'text-sky-300' : 'text-zinc-400'
+                }`}
+              >
+                <Icon className="h-5 w-5" />
+                <span>{item.label}</span>
+                {item.badge !== undefined && item.badge > 0 && (
+                  <span className="absolute top-0.5 right-3 rounded-full bg-sky-400 px-1 text-[9px] font-bold text-zinc-950 leading-tight">
+                    {item.badge > 99 ? '99+' : item.badge}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </>
   );
 };

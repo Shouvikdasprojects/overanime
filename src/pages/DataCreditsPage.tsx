@@ -6,25 +6,27 @@ import {
   Database,
   ExternalLink,
   Gauge,
+  Globe,
   Mail,
   RefreshCw,
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import {
-  ANINEXUS_BASE_URL,
-  ANINEXUS_DOCS_URL,
-  checkGatewayHealth,
+  ANILIST_DOCS_URL,
+  ANILIST_ENDPOINT,
+  ANILIST_SITE_URL,
+  anilistQuery,
   clearApiCache,
   getApiStats,
   type ApiRuntimeStats,
-} from '../lib/aniNexusClient';
+} from '../lib/anilistClient';
 import { showToast } from '../lib/toast';
 
 export const DataCreditsPage: React.FC = () => {
   const [stats, setStats] = useState<ApiRuntimeStats>(() => getApiStats());
-  const [healthStatus, setHealthStatus] = useState<'idle' | 'checking' | 'ok' | 'error'>('idle');
-  const [healthText, setHealthText] = useState<string>('');
+  const [pingState, setPingState] = useState<'idle' | 'checking' | 'ok' | 'error'>('idle');
+  const [pingText, setPingText] = useState('');
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -32,108 +34,110 @@ export const DataCreditsPage: React.FC = () => {
     return () => clearInterval(id);
   }, []);
 
-  const handleHealthCheck = async () => {
-    setHealthStatus('checking');
+  const handlePing = async () => {
+    setPingState('checking');
+    const started = performance.now();
     try {
-      const res = await checkGatewayHealth();
-      setHealthStatus('ok');
-      setHealthText(
-        `Online • Status: ${res.status || 'OK'}${res.uptime ? ` • Uptime: ${Math.round(res.uptime)}s` : ''}`
+      const res = await anilistQuery<{ Media: { id: number; title: { romaji: string } } }>(
+        `query { Media(id: 1, type: ANIME) { id title { romaji } } }`,
+        {},
+        { skipCache: true, retries: 0 }
       );
+      const ms = Math.round(performance.now() - started);
+      setPingState('ok');
+      setPingText(`Online (${ms}ms) • Verified response: ${res.Media.title.romaji}`);
     } catch (err) {
-      setHealthStatus('error');
-      setHealthText(err instanceof Error ? err.message : 'Health check failed');
+      setPingState('error');
+      setPingText(err instanceof Error ? err.message : 'AniList API ping failed');
     }
   };
 
   const handleClearCache = () => {
     clearApiCache();
     setStats(getApiStats());
-    showToast('Cleared local AniNexus API cache.', 'success');
+    showToast('Cleared local AniList API cache.', 'success');
   };
 
   return (
-    <div className="animate-page-enter min-h-screen bg-[#050507] pt-28 pb-20 px-4 sm:px-8">
-      <div className="mx-auto max-w-5xl space-y-10">
-        {/* Hero Credit Header */}
-        <section className="relative overflow-hidden rounded-3xl border border-sky-400/30 bg-gradient-to-br from-sky-500/15 via-[#0b0b12] to-indigo-500/15 p-7 sm:p-10 shadow-2xl">
-          <div className="space-y-4">
-            <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/40 bg-sky-400/15 px-3.5 py-1 text-xs font-semibold uppercase tracking-widest text-sky-200">
-              <Database className="h-3.5 w-3.5" />
-              Official Data Attribution
-            </div>
-
-            <h1 className="font-heading text-4xl sm:text-5xl md:text-6xl text-white">
-              Data Credits from AniNexus
-            </h1>
-
-            <p className="text-sm sm:text-base text-zinc-200 leading-relaxed max-w-3xl">
-              Every anime franchise, episode guide, timeline, trailer, manga, manhwa, light novel,
-              chapter index, and recommendation on <strong className="text-white">OverAnime</strong>{' '}
-              is powered 100% by the{' '}
-              <a
-                href={ANINEXUS_DOCS_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-sky-300 underline underline-offset-4 hover:text-sky-200 font-medium"
-              >
-                AniNexus API Engine
-              </a>
-              . OverAnime runs as a pure static frontend on Cloudflare Pages with zero backend
-              database.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <a
-                href={ANINEXUS_DOCS_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="glass-btn glass-btn--bright px-6 py-3 text-sm font-semibold"
-              >
-                Visit AniNexus API Website
-                <ExternalLink className="h-4 w-4" />
-              </a>
-              <button
-                type="button"
-                onClick={handleHealthCheck}
-                className="glass-btn px-5 py-3 text-sm font-medium cursor-pointer"
-              >
-                <Activity className="h-4 w-4 text-sky-300" />
-                {healthStatus === 'checking' ? 'Checking Gateway...' : 'Ping AniNexus Gateway'}
-              </button>
-            </div>
-
-            {healthStatus !== 'idle' && (
-              <div
-                className={`mt-3 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-medium ${
-                  healthStatus === 'ok'
-                    ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/30'
-                    : healthStatus === 'error'
-                      ? 'bg-amber-500/15 text-amber-300 border border-amber-400/30'
-                      : 'bg-white/10 text-zinc-300'
-                }`}
-              >
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                {healthText || 'Contacting https://ani-nexus.onrender.com/health ...'}
-              </div>
-            )}
+    <div className="animate-page-enter min-h-screen bg-[#050507] pt-24 sm:pt-28 pb-20 px-4 sm:px-8">
+      <div className="mx-auto max-w-5xl space-y-8">
+        {/* Header */}
+        <section className="rounded-3xl border border-sky-400/30 bg-gradient-to-br from-sky-500/15 via-[#0b0b12] to-indigo-500/15 p-6 sm:p-10 shadow-2xl space-y-4">
+          <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/40 bg-sky-400/15 px-3.5 py-1 text-xs font-semibold uppercase tracking-widest text-sky-200">
+            <Database className="h-3.5 w-3.5" />
+            Official Data Source
           </div>
+
+          <h1 className="font-heading text-4xl sm:text-5xl text-white">
+            100% Powered by AniList GraphQL API
+          </h1>
+
+          <p className="text-sm sm:text-base text-zinc-200 leading-relaxed max-w-3xl">
+            Every anime, manga, manhwa, manhua, light novel, airing schedule, character, voice
+            actor, trailer, relation, and recommendation on{' '}
+            <strong className="text-white">OverAnime</strong> is fetched directly from{' '}
+            <a
+              href={ANILIST_SITE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sky-300 underline underline-offset-4 hover:text-sky-200 font-medium"
+            >
+              AniList
+            </a>{' '}
+            (<code className="text-sky-200">{ANILIST_ENDPOINT}</code>) with zero middleman servers.
+          </p>
+
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <a
+              href={ANILIST_DOCS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="glass-btn glass-btn--bright px-6 py-3 text-sm font-semibold"
+            >
+              AniList API Docs
+              <ExternalLink className="h-4 w-4" />
+            </a>
+            <button
+              type="button"
+              onClick={handlePing}
+              className="glass-btn px-5 py-3 text-sm font-medium cursor-pointer"
+            >
+              <Activity className="h-4 w-4 text-sky-300" />
+              {pingState === 'checking' ? 'Pinging...' : 'Test Live Connection'}
+            </button>
+          </div>
+
+          {pingState !== 'idle' && (
+            <div
+              className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-medium ${
+                pingState === 'ok'
+                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/30'
+                  : pingState === 'error'
+                    ? 'bg-amber-500/15 text-amber-300 border border-amber-400/30'
+                    : 'bg-white/10 text-zinc-300'
+              }`}
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              {pingText || 'Contacting https://graphql.anilist.co ...'}
+            </div>
+          )}
         </section>
 
-        {/* Live Rate-Limit & Caching Engine Stats */}
+        {/* Runtime Stats */}
         <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="rounded-3xl glass-surface p-5 space-y-2">
             <div className="flex items-center gap-2 text-sky-300 text-xs font-semibold uppercase tracking-wider">
               <Gauge className="h-4 w-4" />
-              Rate Limit Protection
+              Client Request Rate
             </div>
             <p className="font-heading text-3xl text-white">
               {stats.requestsLastMinute} / {stats.maxPerMinute}
               <span className="text-sm font-sans text-zinc-400 ml-1.5">req/min</span>
             </p>
             <p className="text-xs text-zinc-400">
-              AniNexus enforces 90 requests/min per IP. OverAnime queues, deduplicates, and caches
-              responses so you stay well below the cap.
+              {stats.headerRemaining !== null
+                ? `AniList remaining quota: ${stats.headerRemaining}${stats.headerLimit ? ` / ${stats.headerLimit}` : ''}`
+                : 'Batched GraphQL queries keep network usage minimal.'}
             </p>
           </div>
 
@@ -144,11 +148,11 @@ export const DataCreditsPage: React.FC = () => {
             </div>
             <p className="font-heading text-3xl text-white">
               {stats.cacheHits}
-              <span className="text-sm font-sans text-zinc-400 ml-1.5">saved calls</span>
+              <span className="text-sm font-sans text-zinc-400 ml-1.5">instant loads</span>
             </p>
             <p className="text-xs text-zinc-400">
-              Network calls this session: <strong className="text-zinc-200">{stats.networkCalls}</strong>.
-              Cached in memory &amp; <code className="text-zinc-300">localStorage</code>.
+              Network calls this session:{' '}
+              <strong className="text-zinc-200">{stats.networkCalls}</strong>.
             </p>
           </div>
 
@@ -156,11 +160,11 @@ export const DataCreditsPage: React.FC = () => {
             <div className="space-y-1">
               <div className="flex items-center gap-2 text-sky-300 text-xs font-semibold uppercase tracking-wider">
                 <ShieldCheck className="h-4 w-4" />
-                Zero Auth &amp; CORS Ready
+                Zero-Backend Privacy
               </div>
               <p className="text-xs text-zinc-300 leading-relaxed">
-                Public REST API with <code className="text-sky-200">Access-Control-Allow-Origin: *</code>{' '}
-                and no API key required.
+                Deployed statically on GitHub Pages. Accounts, watchlists &amp; history stay inside
+                your own browser&apos;s <code className="text-sky-200">localStorage</code>.
               </p>
             </div>
             <button
@@ -169,78 +173,51 @@ export const DataCreditsPage: React.FC = () => {
               className="glass-btn px-3.5 py-2 text-xs cursor-pointer w-fit"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              Clear Local API Cache
+              Clear API Cache
             </button>
           </div>
         </section>
 
-        {/* How Anyone Can Use AniNexus API */}
-        <section className="rounded-3xl glass-surface p-6 sm:p-8 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-1">
-              <h2 className="font-heading text-2xl sm:text-3xl text-white flex items-center gap-2">
-                <Code2 className="h-6 w-6 text-sky-400" />
-                How to Use AniNexus API in Your Own Project
-              </h2>
-              <p className="text-xs sm:text-sm text-zinc-400">
-                Full interactive docs, OpenAPI spec, TypeScript &amp; Python SDKs are available at{' '}
-                <a
-                  href={ANINEXUS_DOCS_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sky-300 underline underline-offset-4"
-                >
-                  {ANINEXUS_DOCS_URL}
-                </a>
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-            {[
-              {
-                label: 'Top Trending / Popular / Rated Anime',
-                endpoint: `${ANINEXUS_BASE_URL}/top?type=trending&limit=20&page=1`,
-              },
-              {
-                label: 'Full Franchise Details & Timeline',
-                endpoint: `${ANINEXUS_BASE_URL}/series/frieren-beyond-journeys-end`,
-              },
-              {
-                label: 'Top Manga, Manhwa & Light Novels',
-                endpoint: `${ANINEXUS_BASE_URL}/manga/top?type=popular&limit=20`,
-              },
-              {
-                label: 'Live Anime Search',
-                endpoint: `${ANINEXUS_BASE_URL}/search?q=solo+leveling&limit=10`,
-              },
-            ].map((ex) => (
-              <div
-                key={ex.label}
-                className="rounded-2xl border border-white/10 bg-black/50 p-4 space-y-1.5"
-              >
-                <p className="font-semibold text-zinc-200">{ex.label}</p>
-                <code className="block break-all text-sky-300">{ex.endpoint}</code>
-              </div>
-            ))}
-          </div>
+        {/* Example Query */}
+        <section className="rounded-3xl glass-surface p-6 sm:p-8 space-y-4">
+          <h2 className="font-heading text-2xl sm:text-3xl text-white flex items-center gap-2">
+            <Code2 className="h-6 w-6 text-sky-400" />
+            Sample AniList GraphQL Query
+          </h2>
+          <pre className="rounded-2xl border border-white/10 bg-black/60 p-4 text-xs text-sky-200 overflow-x-auto leading-relaxed">
+{`POST ${ANILIST_ENDPOINT}
+{
+  "query": "query { Page(perPage: 10) { media(type: ANIME, sort: TRENDING_DESC) { id title { english romaji } averageScore coverImage { large } } } }"
+}`}
+          </pre>
         </section>
 
-        {/* Developer Contact Card */}
-        <section className="rounded-3xl border border-white/15 bg-white/[0.03] p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        {/* Developer Card */}
+        <section className="rounded-3xl border border-white/15 bg-white/[0.03] p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div className="space-y-1">
-            <h3 className="font-heading text-2xl text-white">Developer Contact</h3>
+            <h3 className="font-heading text-2xl text-white">Built by Shouvik Das</h3>
             <p className="text-sm text-zinc-400">
-              Questions, feedback, or collaboration for OverAnime? Reach out directly:
+              Open-source under MIT License. Reach out for feedback or collaborations:
             </p>
           </div>
-          <a
-            href="mailto:shouvikdaswork@gmail.com"
-            className="glass-btn glass-btn--bright px-5 py-2.5 text-sm font-semibold shrink-0"
-          >
-            <Mail className="h-4 w-4" />
-            shouvikdaswork@gmail.com
-          </a>
+          <div className="flex flex-wrap gap-2.5">
+            <a
+              href="mailto:shouvikdaswork@gmail.com"
+              className="glass-btn glass-btn--bright px-5 py-2.5 text-sm font-semibold"
+            >
+              <Mail className="h-4 w-4" />
+              shouvikdaswork@gmail.com
+            </a>
+            <a
+              href="https://shouvikdasportfolio.qzz.io"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="glass-btn px-5 py-2.5 text-sm font-medium"
+            >
+              <Globe className="h-4 w-4 text-sky-300" />
+              Portfolio
+            </a>
+          </div>
         </section>
       </div>
     </div>
