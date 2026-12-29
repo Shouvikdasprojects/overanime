@@ -41,7 +41,8 @@ export const ThemeSongsSection: React.FC<ThemeSongsSectionProps> = ({
   poster,
 }) => {
   const [themes, setThemes] = useState<ThemeItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [attempted, setAttempted] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [mode, setMode] = useState<'audio' | 'video'>('audio');
   const [playing, setPlaying] = useState(false);
@@ -53,94 +54,86 @@ export const ThemeSongsSection: React.FC<ThemeSongsSectionProps> = ({
   const videoRef = useRef<HTMLVideoElement>(null);
   const pendingSyncTime = useRef<number | null>(null);
 
+  const cacheKey = `${CACHE_PREFIX}${anilistId}`;
+
+  // Load cached themes silently on mount (no noisy 503/CORS console error!)
   useEffect(() => {
-    let cancelled = false;
-    const cacheKey = `${CACHE_PREFIX}${anilistId}`;
-
-    (async () => {
-      setLoading(true);
-      setActiveId(null);
-      setPlaying(false);
-      setCurrentTime(0);
-      setDuration(0);
-
-      // Try localStorage cache first
-      try {
-        const cached = localStorage.getItem(cacheKey);
-        if (cached) {
-          const parsed = JSON.parse(cached) as { expiresAt: number; data: ThemeItem[] };
-          if (parsed.expiresAt > Date.now() && Array.isArray(parsed.data)) {
-            if (!cancelled) {
-              setThemes(parsed.data);
-              setLoading(false);
-            }
-            return;
-          }
+    setActiveId(null);
+    setPlaying(false);
+    setCurrentTime(0);
+    setDuration(0);
+    setAttempted(false);
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) {
+        const parsed = JSON.parse(cached) as { expiresAt: number; data: ThemeItem[] };
+        if (parsed.expiresAt > Date.now() && Array.isArray(parsed.data)) {
+          setThemes(parsed.data);
+          setAttempted(true);
+          return;
         }
-      } catch {
-        // ignore cache error
       }
+    } catch {
+      // ignore cache error
+    }
+    setThemes([]);
+  }, [anilistId, cacheKey]);
 
-      // Query AnimeThemes API using AniList ID (fast 4.5s timeout so page never stalls)
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 4500);
+  const loadFromAnimeThemes = async () => {
+    setLoading(true);
+    setAttempted(true);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+      const url = `https://api.animethemes.moe/anime?filter[has]=resources&filter[site]=AniList&filter[external_id]=${anilistId}&include=animethemes.song.artists,animethemes.animethemeentries.videos.audio`;
+      const res = await fetch(url, { signal: controller.signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      const anime = json?.anime?.[0];
+      const rawThemes = Array.isArray(anime?.animethemes) ? anime.animethemes : [];
+
+      const mapped: ThemeItem[] = rawThemes
+        .map((t: Record<string, unknown>, idx: number) => {
+          const type = t.type === 'ED' ? 'ED' : 'OP';
+          const seq = typeof t.sequence === 'number' ? t.sequence : idx + 1;
+          const song = (t.song || {}) as {
+            title?: string;
+            artists?: Array<{ name?: string }>;
+          };
+          const entries = Array.isArray(t.animethemeentries) ? t.animethemeentries : [];
+          const firstEntry = entries[0] as {
+            videos?: Array<{ link?: string; audio?: { link?: string } }>;
+          } | undefined;
+          const firstVideo = firstEntry?.videos?.[0];
+
+          return {
+            id: `${type}-${seq}-${idx}`,
+            type,
+            sequence: seq,
+            title: song.title || `${type} ${seq}`,
+            artist: (song.artists || []).map((a) => a.name).filter(Boolean).join(', ') || 'Unknown Artist',
+            videoUrl: firstVideo?.link || null,
+            audioUrl: firstVideo?.audio?.link || null,
+          } satisfies ThemeItem;
+        })
+        .filter((x: ThemeItem) => x.title);
+
+      setThemes(mapped);
       try {
-        const url = `https://api.animethemes.moe/anime?filter[has]=resources&filter[site]=AniList&filter[external_id]=${anilistId}&include=animethemes.song.artists,animethemes.animethemeentries.videos.audio`;
-        const res = await fetch(url, { signal: controller.signal });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
-        const anime = json?.anime?.[0];
-        const rawThemes = Array.isArray(anime?.animethemes) ? anime.animethemes : [];
-
-        const mapped: ThemeItem[] = rawThemes
-          .map((t: Record<string, unknown>, idx: number) => {
-            const type = t.type === 'ED' ? 'ED' : 'OP';
-            const seq = typeof t.sequence === 'number' ? t.sequence : idx + 1;
-            const song = (t.song || {}) as {
-              title?: string;
-              artists?: Array<{ name?: string }>;
-            };
-            const entries = Array.isArray(t.animethemeentries) ? t.animethemeentries : [];
-            const firstEntry = entries[0] as {
-              videos?: Array<{ link?: string; audio?: { link?: string } }>;
-            } | undefined;
-            const firstVideo = firstEntry?.videos?.[0];
-
-            return {
-              id: `${type}-${seq}-${idx}`,
-              type,
-              sequence: seq,
-              title: song.title || `${type} ${seq}`,
-              artist: (song.artists || []).map((a) => a.name).filter(Boolean).join(', ') || 'Unknown Artist',
-              videoUrl: firstVideo?.link || null,
-              audioUrl: firstVideo?.audio?.link || null,
-            } satisfies ThemeItem;
-          })
-          .filter((x: ThemeItem) => x.title);
-
-        if (!cancelled) {
-          setThemes(mapped);
-          try {
-            localStorage.setItem(
-              cacheKey,
-              JSON.stringify({ expiresAt: Date.now() + 24 * 60 * 60_000, data: mapped })
-            );
-          } catch {
-            // ignore quota
-          }
-        }
+        localStorage.setItem(
+          cacheKey,
+          JSON.stringify({ expiresAt: Date.now() + 24 * 60 * 60_000, data: mapped })
+        );
       } catch {
-        if (!cancelled) setThemes([]);
-      } finally {
-        clearTimeout(timer);
-        if (!cancelled) setLoading(false);
+        // ignore quota
       }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [anilistId]);
+    } catch {
+      setThemes([]);
+    } finally {
+      clearTimeout(timer);
+      setLoading(false);
+    }
+  };
 
   const activeTheme = themes.find((t) => t.id === activeId) || null;
 
@@ -490,11 +483,20 @@ export const ThemeSongsSection: React.FC<ThemeSongsSectionProps> = ({
           </div>
         </div>
       ) : (
-        <div className="rounded-3xl glass-surface p-5 text-xs sm:text-sm text-zinc-400">
-          Direct theme audio/video is temporarily unavailable from AnimeThemes right now — use the{' '}
-          <strong className="text-zinc-200">YouTube OP</strong>,{' '}
-          <strong className="text-zinc-200">YouTube ED</strong>, or{' '}
-          <strong className="text-zinc-200">Spotify OST</strong> buttons above to listen!
+        <div className="rounded-3xl glass-surface p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <p className="text-xs sm:text-sm text-zinc-400">
+            {attempted
+              ? 'AnimeThemes server is temporarily unavailable — use YouTube OP, YouTube ED, or Spotify OST above.'
+              : 'Tap to load in-app synced OP/ED Song & Video player, or listen via YouTube / Spotify.'}
+          </p>
+          <button
+            type="button"
+            onClick={loadFromAnimeThemes}
+            className="glass-btn px-4 py-2 text-xs font-semibold text-sky-200 shrink-0 cursor-pointer"
+          >
+            <Play className="h-3.5 w-3.5 fill-current" />
+            {attempted ? 'Retry Theme Player' : 'Load Theme Player'}
+          </button>
         </div>
       )}
     </section>

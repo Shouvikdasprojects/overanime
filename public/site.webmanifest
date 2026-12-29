@@ -9,7 +9,7 @@
   "theme_color": "#050507",
   "icons": [
     {
-      "src": "/overanime/favicon.svg",
+      "src": "./favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml"
     }
