@@ -65,6 +65,24 @@ const VERIFIED_HINDI_PLAYLISTS: Record<
     source: 'Muse India',
     playlistId: 'PL58yVIn3OxOHznaGPnca9czV3cjAj-gWf',
   },
+  // Tokyo Revengers — Muse India Official Hindi Dub
+  120120: {
+    label: 'Muse India • Hindi Dub',
+    source: 'Muse India',
+    playlistId: 'PLpm1VVK4UL16O9kFPHnb5CLsN2YEpVfRE',
+  },
+  // DAN DA DAN — Muse India Official Hindi Dub
+  171018: {
+    label: 'Muse India • Hindi Dub',
+    source: 'Muse India',
+    playlistId: 'PLpm1VVK4UL15vn9lYeQzIKfx08vAzF6KY',
+  },
+  // One-Punch Man — Muse India Official Hindi Dub
+  21087: {
+    label: 'Muse India • Hindi Dub',
+    source: 'Muse India',
+    playlistId: 'PLpm1VVK4UL14XTDA9wPpCC6zKB2jUh9vY',
+  },
 };
 
 export function extractYouTubePlaylistId(url: string): string | null {
