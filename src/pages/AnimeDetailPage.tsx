@@ -6,7 +6,6 @@ import {
   ExternalLink,
   Film,
   Heart,
-  Music,
   Play,
   Plus,
   Star,
@@ -14,6 +13,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { ThemeSongsSection } from '../components/ThemeSongsSection';
 import {
   fetchMediaBySlugOrId,
   formatCountdown,
@@ -625,54 +625,8 @@ export const AnimeDetailPage: React.FC = () => {
         </section>
       )}
 
-      {/* Opening & Ending Themes */}
-      <section className="mx-auto max-w-[1440px] px-4 sm:px-8 py-4">
-        <div className="rounded-3xl glass-surface p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-2xl bg-sky-400/15 border border-sky-400/35 flex items-center justify-center text-sky-300 shrink-0">
-              <Music className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="font-heading text-xl sm:text-2xl text-white">
-                Opening &amp; Ending Songs
-              </h2>
-              <p className="text-xs text-zinc-400">
-                Listen to {title} OP &amp; ED themes (AniList doesn&apos;t list audio tracks directly)
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <a
-              href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${title} Opening OP`)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="glass-btn px-4 py-2 text-xs font-semibold text-sky-200"
-            >
-              <Play className="h-3.5 w-3.5 fill-current" />
-              Opening (OP)
-            </a>
-            <a
-              href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${title} Ending ED`)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="glass-btn px-4 py-2 text-xs font-semibold text-indigo-200"
-            >
-              <Play className="h-3.5 w-3.5 fill-current" />
-              Ending (ED)
-            </a>
-            <a
-              href={`https://open.spotify.com/search/${encodeURIComponent(`${title} anime`)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="glass-btn px-4 py-2 text-xs font-semibold text-emerald-200"
-            >
-              Spotify OST
-              <ExternalLink className="h-3 w-3" />
-            </a>
-          </div>
-        </div>
-      </section>
+      {/* Opening & Ending Themes (Synced Song + Video Player) */}
+      <ThemeSongsSection anilistId={detail.id} animeTitle={title} poster={poster} />
 
       {/* Relations / Watch Order */}
       {relations.length > 0 && (
