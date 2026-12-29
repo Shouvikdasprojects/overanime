@@ -272,7 +272,7 @@ export const AnimeDetailPage: React.FC = () => {
         <div className="absolute inset-0 bg-gradient-to-t from-[#050507] via-[#050507]/72 to-[#050507]/55" />
         <div className="absolute inset-0 bg-gradient-to-r from-[#050507]/95 via-[#050507]/60 to-transparent" />
 
-        <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-7 items-end">
+        <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
           {/* High-Quality Portrait Poster */}
           <div className="hidden sm:block lg:col-span-3 xl:col-span-2">
             <div className="overflow-hidden rounded-3xl border border-white/20 bg-zinc-900 shadow-[0_24px_60px_rgba(0,0,0,0.75)] aspect-[2/3] max-w-[220px]">
