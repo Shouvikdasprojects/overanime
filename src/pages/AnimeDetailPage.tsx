@@ -297,7 +297,7 @@ export const AnimeDetailPage: React.FC = () => {
                 className="glass-btn glass-btn--bright px-6 py-3 text-sm font-semibold"
               >
                 <Play className="h-4 w-4 fill-current" />
-                Watch Trailer &amp; Guide
+                Watch
               </Link>
 
               <button

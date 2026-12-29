@@ -211,7 +211,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
               ) : (
                 <>
                   <Play className="h-4 w-4 fill-current" />
-                  Watch Trailer
+                  Watch
                 </>
               )}
             </Link>

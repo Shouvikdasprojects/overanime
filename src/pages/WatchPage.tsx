@@ -129,6 +129,7 @@ export const WatchPage: React.FC = () => {
 
   const setEpisode = (nextEp: number) => {
     setSearchParams({ ep: String(nextEp), language: lang });
+    if (embedSrc) setMode('trailer');
   };
 
   const setLanguage = (nextLang: 'sub' | 'dub') => {
@@ -243,7 +244,7 @@ export const WatchPage: React.FC = () => {
             }`}
           >
             <Film className="h-3.5 w-3.5" />
-            Official Trailer
+            Player
           </button>
 
           <button
@@ -349,8 +350,9 @@ export const WatchPage: React.FC = () => {
                 )
               ) : mode === 'trailer' && embedSrc ? (
                 <iframe
+                  key={`${detail?.id}-${epNum}-${lang}`}
                   src={embedSrc}
-                  title={`${title} Official Trailer`}
+                  title={`${title} — Episode ${epNum}`}
                   allow="autoplay; encrypted-media; picture-in-picture"
                   allowFullScreen
                   className="h-full w-full"
