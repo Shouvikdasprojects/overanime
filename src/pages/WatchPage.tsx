@@ -62,6 +62,7 @@ import {
   saveResumeSeconds,
 } from '../lib/playbackProgress';
 import { NotFoundPage } from './NotFoundPage';
+import { ShareButton } from '../components/ShareButton';
 import type { AniListMediaDetail } from '../types/anilist';
 
 type PlayerMode = 'stream' | 'hindi' | 'trailer' | 'platforms' | 'local';
@@ -580,16 +581,24 @@ export const WatchPage: React.FC = () => {
 
           <div className="flex items-center gap-2">
             {detail && (
-              <button
-                type="button"
-                onClick={handleMarkWatched}
-                className={`glass-btn px-3.5 py-2 text-xs font-semibold cursor-pointer ${
-                  isEpWatched ? '!border-emerald-400/50 !bg-emerald-500/15 !text-emerald-200' : ''
-                }`}
-              >
-                <Check className="h-3.5 w-3.5" />
-                {isEpWatched ? `Watched Ep ${epNum}` : `Mark Ep ${epNum} Watched`}
-              </button>
+              <>
+                <ShareButton
+                  title={`${title} — Episode ${epNum}`}
+                  text={`Watch ${title} Episode ${epNum} on OverAnime`}
+                  image={getPosterImage(detail)}
+                  compact
+                />
+                <button
+                  type="button"
+                  onClick={handleMarkWatched}
+                  className={`glass-btn px-3.5 py-2 text-xs font-semibold cursor-pointer ${
+                    isEpWatched ? '!border-emerald-400/50 !bg-emerald-500/15 !text-emerald-200' : ''
+                  }`}
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  {isEpWatched ? `Watched Ep ${epNum}` : `Mark Ep ${epNum} Watched`}
+                </button>
+              </>
             )}
             <Link to="/data" className="hidden sm:inline-flex glass-btn px-3.5 py-2 text-xs text-sky-300">
               <Database className="h-3.5 w-3.5" />

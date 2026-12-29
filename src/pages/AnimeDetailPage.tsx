@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { ThemeSongsSection } from '../components/ThemeSongsSection';
+import { ShareButton } from '../components/ShareButton';
 import { NotFoundPage } from './NotFoundPage';
 import {
   fetchMediaBySlugOrId,
@@ -361,6 +362,13 @@ export const AnimeDetailPage: React.FC = () => {
               >
                 <Heart className={`h-4 w-4 ${isFav ? 'fill-current' : ''}`} />
               </button>
+
+              <ShareButton
+                title={title}
+                text={`Explore ${title} on OverAnime`}
+                image={poster}
+                compact
+              />
 
               {trailerUrl && (
                 <button

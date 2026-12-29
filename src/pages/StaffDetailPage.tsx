@@ -14,6 +14,7 @@ import {
   stripHtml,
 } from '../lib/anilistClient';
 import { SITE_URL, useSeo } from '../lib/seo';
+import { ShareButton } from '../components/ShareButton';
 import { NotFoundPage } from './NotFoundPage';
 import type { AniListStaffDetail } from '../types/anilist';
 
@@ -245,15 +246,18 @@ export const StaffDetailPage: React.FC = () => {
             )}
 
             {staff.siteUrl && (
-              <a
-                href={staff.siteUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="glass-btn px-4 py-2 text-xs font-medium text-sky-200 w-fit"
-              >
-                View on AniList
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <a
+                  href={staff.siteUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="glass-btn px-4 py-2 text-xs font-medium text-sky-200 w-fit"
+                >
+                  View on AniList
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+                <ShareButton title={name} text={`${name} — Cast & Staff Profile on OverAnime`} image={staff.image?.large || undefined} />
+              </div>
             )}
           </div>
         </section>

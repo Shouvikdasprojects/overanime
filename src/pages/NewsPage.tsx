@@ -5,7 +5,6 @@ import {
   CalendarClock,
   Flame,
   Newspaper,
-  Share2,
   Sparkles,
   Star,
   TrendingUp,
@@ -23,7 +22,7 @@ import {
   stripHtml,
 } from '../lib/anilistClient';
 import { SITE_URL, useSeo } from '../lib/seo';
-import { showToast } from '../lib/toast';
+import { ShareButton } from '../components/ShareButton';
 import { NotFoundPage } from './NotFoundPage';
 import type { AniListMedia } from '../types/anilist';
 
@@ -221,19 +220,6 @@ export const NewsPage: React.FC = () => {
         }
   );
 
-  const handleShare = async (title: string, url: string) => {
-    try {
-      if (navigator.share) {
-        await navigator.share({ title, url });
-      } else {
-        await navigator.clipboard.writeText(url);
-        showToast('Article link copied!', 'success');
-      }
-    } catch {
-      // user cancelled share
-    }
-  };
-
   // Single Article View (/news/:slug)
   if (slug) {
     if (loading) {
@@ -289,14 +275,12 @@ export const NewsPage: React.FC = () => {
               <span>
                 OverAnime Editorial • {new Date(activePost.publishedAt).toLocaleDateString()} • Powered by AniList
               </span>
-              <button
-                type="button"
-                onClick={() => handleShare(activePost.headline, articleUrl)}
-                className="glass-btn px-3.5 py-1.5 text-xs cursor-pointer"
-              >
-                <Share2 className="h-3.5 w-3.5" />
-                Share
-              </button>
+              <ShareButton
+                title={activePost.headline}
+                text={activePost.summary}
+                url={articleUrl}
+                image={activePost.poster}
+              />
             </div>
           </header>
 

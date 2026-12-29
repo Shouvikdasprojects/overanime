@@ -25,6 +25,7 @@ import {
 } from '../lib/storage';
 import { showToast } from '../lib/toast';
 import { SITE_URL, useSeo } from '../lib/seo';
+import { ShareButton } from '../components/ShareButton';
 import { NotFoundPage } from './NotFoundPage';
 import type { AniListMediaDetail } from '../types/anilist';
 
@@ -255,6 +256,13 @@ export const MangaDetailPage: React.FC = () => {
               >
                 <Heart className={`h-4 w-4 ${isFav ? 'fill-current' : ''}`} />
               </button>
+
+              <ShareButton
+                title={title}
+                text={`Explore ${title} on OverAnime`}
+                image={poster}
+                compact
+              />
 
               <select
                 aria-label="Reading status"
