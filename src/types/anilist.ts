@@ -120,6 +120,8 @@ export interface AniListExternalLink {
   type?: string | null;
   color?: string | null;
   icon?: string | null;
+  language?: string | null;
+  notes?: string | null;
 }
 
 export interface AniListMediaDetail extends AniListMedia {

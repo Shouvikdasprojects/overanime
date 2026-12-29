@@ -361,6 +361,8 @@ const MEDIA_DETAIL_FIELDS = `
     type
     color
     icon
+    language
+    notes
   }
 `;
 

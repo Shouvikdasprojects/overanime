@@ -44,24 +44,42 @@ import {
   type EmbedTrack,
 } from '../lib/embedAdapter';
 import { useDisplayMode } from '../lib/displayMode';
+import {
+  buildYouTubePlaylistEmbedUrl,
+  getAvailableHindiDubs,
+} from '../lib/hindiDub';
+import {
+  clearResumeSeconds,
+  formatResumeTime,
+  getResumeSeconds,
+  saveResumeSeconds,
+} from '../lib/playbackProgress';
 import { NotFoundPage } from './NotFoundPage';
 import type { AniListMediaDetail } from '../types/anilist';
 
-type PlayerMode = 'stream' | 'trailer' | 'platforms' | 'local';
+type PlayerMode = 'stream' | 'hindi' | 'trailer' | 'platforms' | 'local';
 
-const STREAM_PREFS_KEY = 'oa_stream_prefs_v1';
+const STREAM_PREFS_KEY = 'oa_player_prefs_v1';
 
-function readStreamPrefs(): { autoSkip: boolean; autoNext: boolean } {
+interface PlayerPrefs {
+  autoPlay: boolean;
+  autoSkip: boolean;
+  autoNext: boolean;
+}
+
+function readStreamPrefs(): PlayerPrefs {
   try {
-    const raw = localStorage.getItem(STREAM_PREFS_KEY);
-    if (!raw) return { autoSkip: true, autoNext: true };
-    const parsed = JSON.parse(raw) as Partial<{ autoSkip: boolean; autoNext: boolean }>;
+    const raw =
+      localStorage.getItem(STREAM_PREFS_KEY) || localStorage.getItem('oa_stream_prefs_v1');
+    if (!raw) return { autoPlay: true, autoSkip: true, autoNext: true };
+    const parsed = JSON.parse(raw) as Partial<PlayerPrefs>;
     return {
+      autoPlay: parsed.autoPlay !== false,
       autoSkip: parsed.autoSkip !== false,
       autoNext: parsed.autoNext !== false,
     };
   } catch {
-    return { autoSkip: true, autoNext: true };
+    return { autoPlay: true, autoSkip: true, autoNext: true };
   }
 }
 
@@ -94,7 +112,9 @@ export const WatchPage: React.FC = () => {
   const [streamSource, setStreamSource] = useState<EmbedSource>(() => streamAccess.defaultSource);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [streamError, setStreamError] = useState<string | null>(null);
-  const [streamPrefs, setStreamPrefs] = useState(() => readStreamPrefs());
+  const [streamPrefs, setStreamPrefs] = useState<PlayerPrefs>(() => readStreamPrefs());
+  const [resumeStartSeconds, setResumeStartSeconds] = useState(0);
+  const lastSavedAtRef = useRef(0);
   const [epSearch, setEpSearch] = useState('');
   const [rangeIndex, setRangeIndex] = useState(0);
 
@@ -201,9 +221,10 @@ export const WatchPage: React.FC = () => {
       episode: epNum,
       track,
       color: '38bdf8',
-      autoplay: false,
+      autoplay: streamPrefs.autoPlay,
       autoSkip: streamPrefs.autoSkip,
       autoNext: streamPrefs.autoNext,
+      startTime: resumeStartSeconds > 0 ? resumeStartSeconds : undefined,
     });
   }, [
     streamEnabled,
@@ -211,9 +232,21 @@ export const WatchPage: React.FC = () => {
     effectiveSource,
     epNum,
     track,
+    streamPrefs.autoPlay,
     streamPrefs.autoSkip,
     streamPrefs.autoNext,
+    resumeStartSeconds,
   ]);
+
+  // Load saved resume position when switching anime or episode
+  useEffect(() => {
+    if (!detail) {
+      setResumeStartSeconds(0);
+      return;
+    }
+    setResumeStartSeconds(getResumeSeconds(detail.id, epNum));
+    lastSavedAtRef.current = 0;
+  }, [detail, epNum]);
 
   // If streaming access is disabled while on stream mode, fall back cleanly to trailer/platforms
   useEffect(() => {
@@ -244,8 +277,30 @@ export const WatchPage: React.FC = () => {
       const msg = parseEmbedMessage(event);
       if (!msg) return;
       const evtType = String(msg.type || msg.event || '').toLowerCase();
+      const payload = (msg.data && typeof msg.data === 'object' ? msg.data : msg) as Record<
+        string,
+        unknown
+      >;
 
-      if (evtType === 'complete' || evtType === 'ended') {
+      // Save playback progress for seamless resume
+      if (evtType === 'progress' || evtType === 'timeupdate' || evtType === 'time') {
+        const rawSec = Number(payload.currentTime ?? payload.time ?? payload.seconds ?? NaN);
+        const rawDur = Number(payload.duration ?? NaN);
+        if (Number.isFinite(rawSec) && rawSec >= 3) {
+          const now = Date.now();
+          if (now - lastSavedAtRef.current >= 4000) {
+            lastSavedAtRef.current = now;
+            saveResumeSeconds(
+              detail.id,
+              epNum,
+              rawSec,
+              Number.isFinite(rawDur) ? rawDur : undefined
+            );
+          }
+        }
+      } else if (evtType === 'complete' || evtType === 'ended') {
+        clearResumeSeconds(detail.id, epNum);
+        setResumeStartSeconds(0);
         const currentEntry = getWatchlistEntry(detail.id, 'anime');
         const isCompleted = detail.episodes ? epNum >= detail.episodes : false;
         upsertWatchlistItem({
@@ -273,6 +328,22 @@ export const WatchPage: React.FC = () => {
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, [streamEnabled, mode, detail, epNum, totalEpisodes, track, streamPrefs.autoNext, setSearchParams]);
+
+  const hindiDubs = useMemo(() => getAvailableHindiDubs(detail), [detail]);
+  const primaryHindiEmbed = hindiDubs.find((h) => h.youtubePlaylistId) || null;
+  const hindiEmbedSrc = primaryHindiEmbed?.youtubePlaylistId
+    ? buildYouTubePlaylistEmbedUrl(primaryHindiEmbed.youtubePlaylistId, epNum, {
+        autoplay: streamPrefs.autoPlay,
+        startSeconds: resumeStartSeconds,
+      })
+    : null;
+
+  // If user switches to an anime without Hindi dub while on hindi tab, fall back cleanly
+  useEffect(() => {
+    if (!loading && detail && mode === 'hindi' && hindiDubs.length === 0) {
+      setMode(streamEnabled ? 'stream' : embedSrc ? 'trailer' : 'platforms');
+    }
+  }, [loading, detail, mode, hindiDubs.length, streamEnabled, embedSrc]);
 
   // Auto-select platforms if no trailer exists when user explicitly picks trailer
   useEffect(() => {
@@ -426,6 +497,21 @@ export const WatchPage: React.FC = () => {
             </button>
           )}
 
+          {hindiDubs.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setMode('hindi')}
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold cursor-pointer transition ${
+                mode === 'hindi'
+                  ? 'bg-orange-400 text-zinc-950 shadow-[0_0_20px_rgba(251,146,60,0.35)]'
+                  : 'bg-orange-500/15 text-orange-200 border border-orange-400/35 hover:bg-orange-500/25'
+              }`}
+            >
+              <PlayCircle className="h-3.5 w-3.5" />
+              Hindi Dub
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setMode('trailer')}
@@ -482,11 +568,48 @@ export const WatchPage: React.FC = () => {
                 localVideoUrl ? (
                   <div className="relative h-full w-full bg-black flex flex-col">
                     <video
-                      key={localVideoUrl}
+                      key={`${localVideoUrl}-${epNum}-${reloadNonce}`}
                       src={localVideoUrl}
                       controls
-                      autoPlay
+                      autoPlay={streamPrefs.autoPlay}
                       playsInline
+                      onLoadedMetadata={(e) => {
+                        if (resumeStartSeconds >= 5 && e.currentTarget.duration > resumeStartSeconds + 5) {
+                          e.currentTarget.currentTime = resumeStartSeconds;
+                        }
+                      }}
+                      onTimeUpdate={(e) => {
+                        if (!detail) return;
+                        const now = Date.now();
+                        if (now - lastSavedAtRef.current >= 4000) {
+                          lastSavedAtRef.current = now;
+                          saveResumeSeconds(
+                            detail.id,
+                            epNum,
+                            e.currentTarget.currentTime,
+                            e.currentTarget.duration
+                          );
+                        }
+                      }}
+                      onPause={(e) => {
+                        if (!detail) return;
+                        saveResumeSeconds(
+                          detail.id,
+                          epNum,
+                          e.currentTarget.currentTime,
+                          e.currentTarget.duration
+                        );
+                      }}
+                      onEnded={() => {
+                        if (!detail) return;
+                        clearResumeSeconds(detail.id, epNum);
+                        setResumeStartSeconds(0);
+                        handleMarkWatched();
+                        if (streamPrefs.autoNext && epNum < totalEpisodes) {
+                          setSearchParams({ ep: String(epNum + 1), language: streamEnabled ? track : lang });
+                          showToast(`Ready for Episode ${epNum + 1}`, 'success');
+                        }
+                      }}
                       className="h-full w-full bg-black"
                     />
                     <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
@@ -580,6 +703,51 @@ export const WatchPage: React.FC = () => {
                     </div>
                   )}
                 </>
+              ) : mode === 'hindi' && hindiDubs.length > 0 ? (
+                hindiEmbedSrc ? (
+                  <iframe
+                    key={`hindi-${detail?.id}-${epNum}-${reloadNonce}`}
+                    src={hindiEmbedSrc}
+                    title={`${title} — Episode ${epNum} (Hindi Dub)`}
+                    allow="autoplay; encrypted-media; picture-in-picture"
+                    allowFullScreen
+                    className="h-full w-full border-0 bg-black"
+                  />
+                ) : (
+                  <div className="relative flex h-full w-full items-center justify-center p-5 sm:p-8 overflow-y-auto">
+                    <img
+                      src={backdrop}
+                      alt={title}
+                      className="absolute inset-0 h-full w-full object-cover opacity-22 blur-md scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#050507] via-[#050507]/80 to-[#050507]/70" />
+                    <div className="relative z-10 max-w-xl w-full rounded-3xl glass-surface p-6 text-center space-y-4">
+                      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-orange-400/35 bg-orange-500/15 text-orange-300">
+                        <PlayCircle className="h-6 w-6" />
+                      </div>
+                      <h2 className="font-heading text-2xl sm:text-3xl text-white">
+                        {title} — Official Hindi Dub
+                      </h2>
+                      <p className="text-xs sm:text-sm text-zinc-300">
+                        Available officially on the platform{hindiDubs.length > 1 ? 's' : ''} below:
+                      </p>
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        {hindiDubs.map((h) => (
+                          <a
+                            key={h.id}
+                            href={h.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="glass-btn px-4 py-2 text-xs font-semibold text-orange-200 hover:text-white border border-orange-400/30"
+                          >
+                            {h.label}
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )
               ) : mode === 'trailer' && embedSrc ? (
                 <iframe
                   key={`${detail?.id}-${epNum}-${lang}`}
@@ -637,13 +805,22 @@ export const WatchPage: React.FC = () => {
                       </p>
                       <div className="flex flex-wrap items-center justify-center gap-2">
                         <a
-                          href={`https://www.youtube.com/@MuseIndia/search?query=${ytSearchBase}`}
+                          href={`https://www.youtube.com/@MuseIndiaChannel/search?query=${ytSearchBase}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="glass-btn px-3.5 py-1.5 text-xs text-rose-200"
                         >
                           <PlayCircle className="h-3.5 w-3.5 text-rose-400" />
                           Muse India
+                        </a>
+                        <a
+                          href={`https://www.youtube.com/@Muse_HindiDub/search?query=${encodeURIComponent(`${title} Hindi`)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="glass-btn px-3.5 py-1.5 text-xs text-orange-200"
+                        >
+                          <PlayCircle className="h-3.5 w-3.5 text-orange-400" />
+                          Muse Hindi Dub
                         </a>
                         <a
                           href={`https://www.youtube.com/@MuseAsia/search?query=${ytSearchBase}`}
@@ -761,40 +938,90 @@ export const WatchPage: React.FC = () => {
               </button>
             </div>
 
-            {/* Stream Options Bar */}
-            {streamEnabled && mode === 'stream' && detail && (
+            {/* Playback Options Bar (Available for both master stream & public players) */}
+            {(mode === 'stream' || mode === 'hindi' || mode === 'local') && detail && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#0b0b12]/80 px-4 py-2.5 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] uppercase tracking-wider text-zinc-400 mr-1">
-                    ID Source:
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setStreamSource('anilist')}
-                    className={`rounded-full px-3 py-1 font-semibold cursor-pointer transition ${
-                      effectiveSource === 'anilist'
-                        ? 'bg-sky-400/20 text-sky-200 border border-sky-400/40'
-                        : 'bg-white/[0.04] text-zinc-400 border border-white/10 hover:text-white'
-                    }`}
-                  >
-                    AniList #{detail.id}
-                  </button>
-                  {detail.idMal && (
-                    <button
-                      type="button"
-                      onClick={() => setStreamSource('mal')}
-                      className={`rounded-full px-3 py-1 font-semibold cursor-pointer transition ${
-                        effectiveSource === 'mal'
-                          ? 'bg-sky-400/20 text-sky-200 border border-sky-400/40'
-                          : 'bg-white/[0.04] text-zinc-400 border border-white/10 hover:text-white'
-                      }`}
-                    >
-                      MAL #{detail.idMal}
-                    </button>
+                  {streamEnabled && mode === 'stream' ? (
+                    <>
+                      <span className="text-[11px] uppercase tracking-wider text-zinc-400 mr-1">
+                        ID Source:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setStreamSource('anilist')}
+                        className={`rounded-full px-3 py-1 font-semibold cursor-pointer transition ${
+                          effectiveSource === 'anilist'
+                            ? 'bg-sky-400/20 text-sky-200 border border-sky-400/40'
+                            : 'bg-white/[0.04] text-zinc-400 border border-white/10 hover:text-white'
+                        }`}
+                      >
+                        AniList #{detail.id}
+                      </button>
+                      {detail.idMal && (
+                        <button
+                          type="button"
+                          onClick={() => setStreamSource('mal')}
+                          className={`rounded-full px-3 py-1 font-semibold cursor-pointer transition ${
+                            effectiveSource === 'mal'
+                              ? 'bg-sky-400/20 text-sky-200 border border-sky-400/40'
+                              : 'bg-white/[0.04] text-zinc-400 border border-white/10 hover:text-white'
+                          }`}
+                        >
+                          MAL #{detail.idMal}
+                        </button>
+                      )}
+                    </>
+                  ) : resumeStartSeconds > 0 ? (
+                    <span className="inline-flex items-center gap-2 rounded-full border border-sky-400/35 bg-sky-500/15 px-3 py-1 text-sky-200 font-medium">
+                      Resuming from {formatResumeTime(resumeStartSeconds)}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearResumeSeconds(detail.id, epNum);
+                          setResumeStartSeconds(0);
+                          setReloadNonce((n) => n + 1);
+                        }}
+                        className="text-[11px] underline text-sky-100 hover:text-white cursor-pointer"
+                      >
+                        Start Over
+                      </button>
+                    </span>
+                  ) : (
+                    <span className="text-[11px] uppercase tracking-wider text-zinc-400">
+                      Playback Controls
+                    </span>
                   )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  {streamEnabled && mode === 'stream' && resumeStartSeconds > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearResumeSeconds(detail.id, epNum);
+                        setResumeStartSeconds(0);
+                        setReloadNonce((n) => n + 1);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/35 bg-sky-500/15 px-3 py-1 font-semibold text-sky-200 hover:bg-sky-500/25 cursor-pointer transition"
+                    >
+                      Resume {formatResumeTime(resumeStartSeconds)} ×
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setStreamPrefs((p) => ({ ...p, autoPlay: !p.autoPlay }))
+                    }
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-semibold cursor-pointer border transition ${
+                      streamPrefs.autoPlay
+                        ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+                        : 'border-white/10 bg-white/[0.04] text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    <Play className="h-3 w-3 fill-current" />
+                    Auto-Play {streamPrefs.autoPlay ? 'ON' : 'OFF'}
+                  </button>
                   <button
                     type="button"
                     onClick={() =>
