@@ -32,6 +32,7 @@ import {
   useBrowserLibrary,
 } from '../lib/storage';
 import { showToast } from '../lib/toast';
+import { SITE_URL, useSeo } from '../lib/seo';
 import type { AniListMediaDetail } from '../types/anilist';
 
 type PlayerMode = 'trailer' | 'platforms' | 'local';
@@ -55,6 +56,44 @@ export const WatchPage: React.FC = () => {
   const [localVideoUrl, setLocalVideoUrl] = useState<string | null>(null);
   const [localFileName, setLocalFileName] = useState<string>('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useSeo(
+    detail
+      ? {
+          title: `${getDisplayTitle(detail.title)} Episode ${epNum} (${lang.toUpperCase()}) — Watch Guide & Official Links`,
+          description: `Watch ${getDisplayTitle(detail.title)} Episode ${epNum} (${lang.toUpperCase()}) official preview, track progress, browse seasons, and find licensed streaming platforms on OverAnime.`,
+          image: getBackdropImage(detail),
+          path: `/watch/${slug}`,
+          type: detail.format === 'MOVIE' ? 'video.movie' : 'video.tv_show',
+          keywords: [
+            getDisplayTitle(detail.title),
+            `${getDisplayTitle(detail.title)} watch online`,
+            `${getDisplayTitle(detail.title)} episode ${epNum}`,
+            `${getDisplayTitle(detail.title)} ${lang}`,
+            detail.title.romaji || '',
+            'anime',
+            'overanime',
+          ].filter(Boolean),
+          jsonLd: {
+            '@context': 'https://schema.org',
+            '@type': 'TVEpisode',
+            name: `${getDisplayTitle(detail.title)} Episode ${epNum}`,
+            episodeNumber: epNum,
+            image: getBackdropImage(detail),
+            url: `${SITE_URL}/watch/${slug}?ep=${epNum}&language=${lang}`,
+            partOfSeries: {
+              '@type': 'TVSeries',
+              name: getDisplayTitle(detail.title),
+              url: `${SITE_URL}/anime/${slug}`,
+            },
+          },
+        }
+      : {
+          title: 'Watch Anime Guide & Official Streaming Links',
+          description: 'Browse anime episodes, official previews, seasons, and licensed streaming links on OverAnime.',
+          path: `/watch/${slug}`,
+        }
+  );
 
   useEffect(() => {
     window.scrollTo(0, 0);
