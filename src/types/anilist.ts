@@ -156,6 +156,12 @@ export interface AniListMediaDetail extends AniListMedia {
   relations?: {
     edges: AniListRelationEdge[];
   };
+  streamingEpisodes?: Array<{
+    title?: string | null;
+    thumbnail?: string | null;
+    url?: string | null;
+    site?: string | null;
+  }>;
   recommendations?: {
     nodes: Array<{
       id: number;

@@ -6,6 +6,7 @@ import {
   ExternalLink,
   Film,
   Heart,
+  Music,
   Play,
   Plus,
   Star,
@@ -59,6 +60,7 @@ export const AnimeDetailPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [showTrailer, setShowTrailer] = useState(false);
   const [muted, setMuted] = useState(true);
+  const [relTab, setRelTab] = useState<'ALL' | 'MAIN' | 'SIDE' | 'MANGA' | 'MANHWA' | 'NOVEL'>('ALL');
 
   useSeo(
     detail
@@ -166,7 +168,52 @@ export const AnimeDetailPage: React.FC = () => {
     (l) => l.type === 'STREAMING' || /crunchyroll|netflix|hidive|hulu|disney|amazon|youtube|bilibili/i.test(l.site)
   );
   const relations = detail.relations?.edges || [];
+  const episodesList = detail.streamingEpisodes || [];
   const characters = detail.characters?.edges || [];
+
+  const mainAnimeRels = relations.filter(
+    (r) => r.node.type === 'ANIME' && !['SIDE_STORY', 'SPIN_OFF'].includes(r.relationType || '')
+  );
+  const sideStoryRels = relations.filter(
+    (r) => ['SIDE_STORY', 'SPIN_OFF'].includes(r.relationType || '')
+  );
+  const mangaRels = relations.filter(
+    (r) =>
+      r.node.type === 'MANGA' &&
+      r.node.format !== 'NOVEL' &&
+      !['KR', 'CN', 'TW'].includes(r.node.countryOfOrigin || '')
+  );
+  const manhwaRels = relations.filter(
+    (r) =>
+      r.node.type === 'MANGA' &&
+      r.node.format !== 'NOVEL' &&
+      ['KR', 'CN', 'TW'].includes(r.node.countryOfOrigin || '')
+  );
+  const novelRels = relations.filter(
+    (r) => r.node.type === 'MANGA' && r.node.format === 'NOVEL'
+  );
+
+  const relationTabs = [
+    { id: 'ALL' as const, label: 'All', count: relations.length },
+    { id: 'MAIN' as const, label: 'Anime / Main Story', count: mainAnimeRels.length },
+    { id: 'SIDE' as const, label: 'Side Stories', count: sideStoryRels.length },
+    { id: 'MANGA' as const, label: 'Manga', count: mangaRels.length },
+    { id: 'MANHWA' as const, label: 'Manhwa / Manhua', count: manhwaRels.length },
+    { id: 'NOVEL' as const, label: 'Light Novels', count: novelRels.length },
+  ].filter((t) => t.id === 'ALL' || t.count > 0);
+
+  const visibleRelations =
+    relTab === 'MAIN'
+      ? mainAnimeRels
+      : relTab === 'SIDE'
+        ? sideStoryRels
+        : relTab === 'MANGA'
+          ? mangaRels
+          : relTab === 'MANHWA'
+            ? manhwaRels
+            : relTab === 'NOVEL'
+              ? novelRels
+              : relations;
   const recs = (detail.recommendations?.nodes || [])
     .map((n) => n.mediaRecommendation)
     .filter((m): m is NonNullable<typeof m> => Boolean(m));
@@ -532,14 +579,127 @@ export const AnimeDetailPage: React.FC = () => {
         </section>
       )}
 
-      {/* Relations / Watch Order */}
-      {relations.length > 0 && (
+      {/* Episodes with Thumbnails & Titles (from AniList streamingEpisodes) */}
+      {episodesList.length > 0 && (
         <section className="mx-auto max-w-[1440px] px-4 sm:px-8 py-6">
           <h2 className="font-heading text-2xl sm:text-3xl text-white mb-4">
-            Relations &amp; Watch Order
+            Episodes ({episodesList.length})
           </h2>
           <div className="no-scrollbar flex gap-3.5 overflow-x-auto pb-2 snap-x">
-            {relations.slice(0, 18).map((rel, idx) => {
+            {episodesList.map((ep, idx) => {
+              const epTitle = ep.title || `Episode ${idx + 1}`;
+              return (
+                <a
+                  key={`${epTitle}-${idx}`}
+                  href={ep.url || '#'}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group w-[240px] sm:w-[270px] shrink-0 snap-start overflow-hidden rounded-2xl border border-white/10 bg-[#0b0b12] hover:border-sky-400/40 active:scale-[0.98] transition"
+                >
+                  <div className="relative aspect-video bg-zinc-900 overflow-hidden">
+                    <img
+                      src={ep.thumbnail || backdrop}
+                      alt={epTitle}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+                    <span className="absolute top-2 left-2 rounded-full bg-black/75 border border-white/15 px-2 py-0.5 text-[10px] font-semibold text-white">
+                      EP {idx + 1}
+                    </span>
+                    {ep.site && (
+                      <span className="absolute top-2 right-2 rounded-full bg-black/75 px-2 py-0.5 text-[10px] text-sky-300">
+                        {ep.site}
+                      </span>
+                    )}
+                  </div>
+                  <div className="p-3">
+                    <p className="text-xs sm:text-sm font-medium text-white line-clamp-2 group-hover:text-sky-200 transition-colors">
+                      {epTitle}
+                    </p>
+                  </div>
+                </a>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Opening & Ending Themes */}
+      <section className="mx-auto max-w-[1440px] px-4 sm:px-8 py-4">
+        <div className="rounded-3xl glass-surface p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="h-11 w-11 rounded-2xl bg-sky-400/15 border border-sky-400/35 flex items-center justify-center text-sky-300 shrink-0">
+              <Music className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-heading text-xl sm:text-2xl text-white">
+                Opening &amp; Ending Songs
+              </h2>
+              <p className="text-xs text-zinc-400">
+                Listen to {title} OP &amp; ED themes (AniList doesn&apos;t list audio tracks directly)
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <a
+              href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${title} Opening OP`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="glass-btn px-4 py-2 text-xs font-semibold text-sky-200"
+            >
+              <Play className="h-3.5 w-3.5 fill-current" />
+              Opening (OP)
+            </a>
+            <a
+              href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${title} Ending ED`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="glass-btn px-4 py-2 text-xs font-semibold text-indigo-200"
+            >
+              <Play className="h-3.5 w-3.5 fill-current" />
+              Ending (ED)
+            </a>
+            <a
+              href={`https://open.spotify.com/search/${encodeURIComponent(`${title} anime`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="glass-btn px-4 py-2 text-xs font-semibold text-emerald-200"
+            >
+              Spotify OST
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {/* Relations / Watch Order */}
+      {relations.length > 0 && (
+        <section className="mx-auto max-w-[1440px] px-4 sm:px-8 py-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-heading text-2xl sm:text-3xl text-white">
+              Relations &amp; Watch Order
+            </h2>
+            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1">
+              {relationTabs.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setRelTab(t.id)}
+                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer transition ${
+                    relTab === t.id
+                      ? 'bg-white text-zinc-950'
+                      : 'bg-white/[0.06] text-zinc-300 hover:bg-white/15 hover:text-white'
+                  }`}
+                >
+                  {t.label} ({t.count})
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="no-scrollbar flex gap-3.5 overflow-x-auto pb-2 snap-x">
+            {visibleRelations.slice(0, 24).map((rel, idx) => {
               const targetPath = getMediaHref(rel.node);
               const status = rel.node.status;
               const statusMeta =

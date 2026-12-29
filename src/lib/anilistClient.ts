@@ -331,12 +331,19 @@ const MEDIA_DETAIL_FIELDS = `
         type
         format
         status
+        countryOfOrigin
         title { romaji english native userPreferred }
         coverImage { large medium }
         seasonYear
         averageScore
       }
     }
+  }
+  streamingEpisodes {
+    title
+    thumbnail
+    url
+    site
   }
   recommendations(sort: RATING_DESC, perPage: 14) {
     nodes {
