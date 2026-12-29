@@ -10,9 +10,13 @@ import {
   FastForward,
   Film,
   FolderOpen,
+  Maximize,
+  Minimize,
   Play,
   PlayCircle,
   RefreshCw,
+  RotateCcw,
+  RotateCw,
   Search,
   ShieldCheck,
   SkipForward,
@@ -114,7 +118,12 @@ export const WatchPage: React.FC = () => {
   const [streamError, setStreamError] = useState<string | null>(null);
   const [streamPrefs, setStreamPrefs] = useState<PlayerPrefs>(() => readStreamPrefs());
   const [resumeStartSeconds, setResumeStartSeconds] = useState(0);
+  const [liveSeconds, setLiveSeconds] = useState(0);
+  const [liveDuration, setLiveDuration] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const lastSavedAtRef = useRef(0);
+  const playerContainerRef = useRef<HTMLDivElement>(null);
+  const localVideoRef = useRef<HTMLVideoElement>(null);
   const [epSearch, setEpSearch] = useState('');
   const [rangeIndex, setRangeIndex] = useState(0);
 
@@ -242,9 +251,14 @@ export const WatchPage: React.FC = () => {
   useEffect(() => {
     if (!detail) {
       setResumeStartSeconds(0);
+      setLiveSeconds(0);
+      setLiveDuration(0);
       return;
     }
-    setResumeStartSeconds(getResumeSeconds(detail.id, epNum));
+    const saved = getResumeSeconds(detail.id, epNum);
+    setResumeStartSeconds(saved);
+    setLiveSeconds(saved);
+    setLiveDuration(0);
     lastSavedAtRef.current = 0;
   }, [detail, epNum]);
 
@@ -286,6 +300,12 @@ export const WatchPage: React.FC = () => {
       if (evtType === 'progress' || evtType === 'timeupdate' || evtType === 'time') {
         const rawSec = Number(payload.currentTime ?? payload.time ?? payload.seconds ?? NaN);
         const rawDur = Number(payload.duration ?? NaN);
+        if (Number.isFinite(rawSec) && rawSec >= 0) {
+          setLiveSeconds(Math.floor(rawSec));
+        }
+        if (Number.isFinite(rawDur) && rawDur > 0) {
+          setLiveDuration(Math.floor(rawDur));
+        }
         if (Number.isFinite(rawSec) && rawSec >= 3) {
           const now = Date.now();
           if (now - lastSavedAtRef.current >= 4000) {
@@ -388,6 +408,81 @@ export const WatchPage: React.FC = () => {
     setLocalFileName(file.name);
     setMode('local');
     showToast(`Playing local file: ${file.name}`, 'success');
+  };
+
+  const handleSeekBy = (deltaSeconds: number) => {
+    if (!detail) return;
+    if (mode === 'local' && localVideoRef.current) {
+      const vid = localVideoRef.current;
+      const maxTime = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : Infinity;
+      const next = Math.max(0, Math.min(maxTime, vid.currentTime + deltaSeconds));
+      vid.currentTime = next;
+      setLiveSeconds(Math.floor(next));
+      saveResumeSeconds(detail.id, epNum, next, Number.isFinite(vid.duration) ? vid.duration : undefined);
+      return;
+    }
+    const base = liveSeconds > 0 ? liveSeconds : resumeStartSeconds;
+    const maxTime = liveDuration > 0 ? Math.max(0, liveDuration - 1) : Infinity;
+    const next = Math.max(0, Math.min(maxTime, Math.floor(base + deltaSeconds)));
+    setLiveSeconds(next);
+    setResumeStartSeconds(next);
+    saveResumeSeconds(detail.id, epNum, next, liveDuration > 0 ? liveDuration : undefined);
+    setReloadNonce((n) => n + 1);
+  };
+
+  // Sync fullscreen state & auto-unlock orientation when exiting fullscreen
+  useEffect(() => {
+    const onFsChange = () => {
+      const doc = document as Document & { webkitFullscreenElement?: Element | null };
+      const active = Boolean(document.fullscreenElement || doc.webkitFullscreenElement);
+      setIsFullscreen(active);
+      if (!active) {
+        try {
+          const orientation = screen.orientation as ScreenOrientation & { unlock?: () => void };
+          orientation?.unlock?.();
+        } catch {
+          // ignore unsupported orientation unlock
+        }
+      }
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      document.removeEventListener('webkitfullscreenchange', onFsChange);
+    };
+  }, []);
+
+  const handleToggleFullscreen = async () => {
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+    const el = playerContainerRef.current as
+      | (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> | void })
+      | null;
+
+    try {
+      if (document.fullscreenElement || doc.webkitFullscreenElement) {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else await doc.webkitExitFullscreen?.();
+      } else if (el) {
+        if (el.requestFullscreen) await el.requestFullscreen();
+        else await el.webkitRequestFullscreen?.();
+
+        // Auto-rotate to landscape on supported mobile/tablet browsers
+        try {
+          const orientation = screen.orientation as ScreenOrientation & {
+            lock?: (orientation: string) => Promise<void>;
+          };
+          await orientation?.lock?.('landscape');
+        } catch {
+          // desktop browsers / iOS Safari reject lock safely
+        }
+      }
+    } catch {
+      // ignore fullscreen permission errors
+    }
   };
 
   const handleMarkWatched = () => {
@@ -556,7 +651,14 @@ export const WatchPage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Player Area */}
           <div className="lg:col-span-8 xl:col-span-9 space-y-4">
-            <div className="relative aspect-video w-full overflow-hidden rounded-3xl border border-white/15 bg-black shadow-[0_24px_70px_rgba(0,0,0,0.75)]">
+            <div
+              ref={playerContainerRef}
+              className={`relative w-full overflow-hidden bg-black ${
+                isFullscreen
+                  ? 'fixed inset-0 h-screen w-screen rounded-none border-0 flex items-center justify-center'
+                  : 'aspect-video rounded-3xl border border-white/15 shadow-[0_24px_70px_rgba(0,0,0,0.75)]'
+              }`}
+            >
               {loading ? (
                 <div className="flex h-full w-full flex-col items-center justify-center gap-3 liquid-skeleton">
                   <div className="h-9 w-9 rounded-full border-2 border-sky-400 border-t-transparent animate-spin relative z-10" />
@@ -568,18 +670,23 @@ export const WatchPage: React.FC = () => {
                 localVideoUrl ? (
                   <div className="relative h-full w-full bg-black flex flex-col">
                     <video
+                      ref={localVideoRef}
                       key={`${localVideoUrl}-${epNum}-${reloadNonce}`}
                       src={localVideoUrl}
                       controls
                       autoPlay={streamPrefs.autoPlay}
                       playsInline
                       onLoadedMetadata={(e) => {
+                        if (Number.isFinite(e.currentTarget.duration) && e.currentTarget.duration > 0) {
+                          setLiveDuration(Math.floor(e.currentTarget.duration));
+                        }
                         if (resumeStartSeconds >= 5 && e.currentTarget.duration > resumeStartSeconds + 5) {
                           e.currentTarget.currentTime = resumeStartSeconds;
                         }
                       }}
                       onTimeUpdate={(e) => {
                         if (!detail) return;
+                        setLiveSeconds(Math.floor(e.currentTarget.currentTime));
                         const now = Date.now();
                         if (now - lastSavedAtRef.current >= 4000) {
                           lastSavedAtRef.current = now;
@@ -995,6 +1102,43 @@ export const WatchPage: React.FC = () => {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  {(liveSeconds > 0 || liveDuration > 0) && (
+                    <span className="rounded-full border border-white/10 bg-black/50 px-2.5 py-1 text-[11px] font-mono text-zinc-200 tabular-nums">
+                      {formatResumeTime(liveSeconds)}
+                      {liveDuration > 0 ? ` / ${formatResumeTime(liveDuration)}` : ''}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleSeekBy(-10)}
+                    title={mode === 'local' ? 'Rewind 10 seconds' : 'Rewind 10 seconds (reloads player at target time)'}
+                    className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 font-semibold text-zinc-200 hover:bg-white/15 hover:text-white cursor-pointer transition"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    -10s
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSeekBy(10)}
+                    title={mode === 'local' ? 'Skip forward 10 seconds' : 'Skip forward 10 seconds (reloads player at target time)'}
+                    className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 font-semibold text-zinc-200 hover:bg-white/15 hover:text-white cursor-pointer transition"
+                  >
+                    +10s
+                    <RotateCw className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleToggleFullscreen}
+                    title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen (auto-rotates on mobile/tablet)'}
+                    aria-label={isFullscreen ? 'Exit fullscreen' : 'Toggle fullscreen'}
+                    className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 font-semibold text-zinc-200 hover:bg-white/15 hover:text-white cursor-pointer transition"
+                  >
+                    {isFullscreen ? (
+                      <Minimize className="h-3.5 w-3.5" />
+                    ) : (
+                      <Maximize className="h-3.5 w-3.5" />
+                    )}
+                  </button>
                   {streamEnabled && mode === 'stream' && resumeStartSeconds > 0 && (
                     <button
                       type="button"
