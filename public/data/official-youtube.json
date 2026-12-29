@@ -1,9 +1,13 @@
 {
-  "updatedAt": "2026-12-29T07:17:45.448Z",
+  "updatedAt": "2026-12-29T19:46:00.137Z",
   "channels": [
     {
       "name": "Muse India",
       "id": "UCYYhAzgWuxPauRXdPpLAX3Q"
+    },
+    {
+      "name": "Ani-One India",
+      "id": "UC67pLBZ_z4Gd46t6mW7uHjA"
     },
     {
       "name": "Muse Asia",
@@ -14,5 +18,190 @@
       "id": "UC0wNSTMWIL3qaorLx0jie6A"
     }
   ],
-  "items": {}
+  "items": {
+    "hunter-hunter": {
+      "hindi": {
+        "15": {
+          "videoId": "yiLJY--Fyl8",
+          "channel": "Muse India",
+          "title": "[Tamil Dub] HUNTER×HUNTER - Episode 015 | Muse IN",
+          "published": "2026-12-27T16:00:07+00:00"
+        },
+        "16": {
+          "videoId": "g1v73AUqO24",
+          "channel": "Muse India",
+          "title": "[Tamil Dub] HUNTER×HUNTER - Episode 016 | Muse IN",
+          "published": "2026-12-28T16:00:07+00:00"
+        },
+        "17": {
+          "videoId": "H62W_7DszZc",
+          "channel": "Muse India",
+          "title": "[Tamil Dub] HUNTER×HUNTER - Episode 017 | Muse IN",
+          "published": "2026-12-29T16:00:09+00:00"
+        }
+      }
+    },
+    "black-torch": {
+      "hindi": {
+        "1": {
+          "videoId": "-InC7i7SrkY",
+          "channel": "Muse India",
+          "title": "[Hindi Dub] BLACK TORCH - Episode 01 | Muse IN",
+          "published": "2026-12-29T15:00:07+00:00"
+        }
+      }
+    },
+    "rent-a-girlfriend": {
+      "hindi": {
+        "12": {
+          "videoId": "zfu2IYkLxxs",
+          "channel": "Muse India",
+          "title": "[Hindi Dub] Rent-A-Girlfriend - Episode 12 | Muse IN",
+          "published": "2026-12-28T15:00:08+00:00"
+        },
+        "13": {
+          "videoId": "IH_I3jzjL3w",
+          "channel": "Muse India",
+          "title": "[Hindi Dub] Rent-A-Girlfriend - Episode 13 | Muse IN",
+          "published": "2026-12-29T15:00:06+00:00"
+        }
+      }
+    },
+    "selection-project": {
+      "hindi": {
+        "12": {
+          "videoId": "cQ3-4t9WDoM",
+          "channel": "Muse India",
+          "title": "SELECTION PROJECT - Episode 12 [EN Sub] | Muse IN",
+          "published": "2026-12-28T14:30:07+00:00"
+        },
+        "13": {
+          "videoId": "dv9lfmDqBFw",
+          "channel": "Muse India",
+          "title": "SELECTION PROJECT - Episode 13 [EN Sub] | Muse IN",
+          "published": "2026-12-29T14:30:07+00:00"
+        }
+      }
+    },
+    "mushoku-tensei-jobless-reincarnation-season-3": {
+      "hindi": {
+        "14": {
+          "videoId": "3nur0CEtFKo",
+          "channel": "Muse India",
+          "title": "[Hindi Dub] Mushoku Tensei: Jobless Reincarnation Season 3 - Episode 14 | Muse IN",
+          "published": "2026-12-28T15:30:11+00:00"
+        }
+      }
+    },
+    "battle-spirits-zekkai-no-ku-episode-12-ani-one-india": {
+      "sub": {
+        "12": {
+          "videoId": "wWJoc228hSY",
+          "channel": "Ani-One India",
+          "title": "⟪Battle Spirits [Re] ZEKKAI NO KU⟫ Episode-12 (EN Sub / JP Dub)【Ani-One India】",
+          "published": "2026-12-29T14:30:08+00:00"
+        }
+      }
+    },
+    "my-hero-academia-episode-80-ani-one-india": {
+      "sub": {
+        "80": {
+          "videoId": "hN34Z1PSi60",
+          "channel": "Ani-One India",
+          "title": "⟪MY HERO ACADEMIA⟫ Episode-80 (EN Sub / JP Dub)【Ani-One India】",
+          "published": "2026-12-29T07:00:07+00:00"
+        }
+      }
+    },
+    "yuko-s-polite-rejection": {
+      "hindi": {
+        "1": {
+          "videoId": "porK06kqf8I",
+          "channel": "Ani-One India",
+          "title": "Yuko's Polite Rejection | Ep 1 | Love Unseen Beneath the Clear Night Sky | Hindi Dub【Ani-One India】",
+          "published": "2026-12-28T08:36:35+00:00"
+        }
+      }
+    },
+    "my-hero-academia-episode-79-ani-one-india": {
+      "sub": {
+        "79": {
+          "videoId": "jzngCFmtV4c",
+          "channel": "Ani-One India",
+          "title": "⟪MY HERO ACADEMIA⟫ Episode-79 (EN Sub / JP Dub)【Ani-One India】",
+          "published": "2026-12-28T07:00:08+00:00"
+        }
+      }
+    },
+    "aoashi-season2-episode-12-ani-one-india": {
+      "sub": {
+        "12": {
+          "videoId": "fbWUZpA2BFI",
+          "channel": "Ani-One India",
+          "title": "⟪AOASHI Season2⟫ Episode-12 (EN Sub / JP Dub)【Ani-One India】",
+          "published": "2026-12-28T03:00:11+00:00"
+        }
+      }
+    },
+    "a-certain-scientific-railgun-s": {
+      "sub": {
+        "17": {
+          "videoId": "R_uhIRJI_GI",
+          "channel": "Muse Asia",
+          "title": "A Certain Scientific Railgun S - Episode 17 (S2E17) [English Sub]",
+          "published": "2026-12-29T13:00:21+00:00"
+        }
+      }
+    },
+    "lapis-re-lights": {
+      "sub": {
+        "4": {
+          "videoId": "tsuNDzr7n3A",
+          "channel": "Muse Asia",
+          "title": "Lapis Re：LiGHTs - Episode 04 [English Sub]",
+          "published": "2026-12-29T12:00:13+00:00"
+        }
+      }
+    },
+    "crayon-shinchan": {
+      "sub": {
+        "879": {
+          "videoId": "eJbb6OxiGGM",
+          "channel": "Muse Asia",
+          "title": "Crayon Shinchan (TV Series) - Episode 879 [English Sub]",
+          "published": "2026-12-29T11:30:15+00:00"
+        }
+      }
+    },
+    "battle-spirits": {
+      "sub": {
+        "12": {
+          "videoId": "UG5ChBgXTaU",
+          "channel": "Ani-One Asia",
+          "title": "《Battle Spirits [Re] 絕界之空》#12 (繁中字幕 | 日語原聲)【Ani-One Asia】",
+          "published": "2026-12-29T14:30:08+00:00"
+        }
+      }
+    },
+    "from-yu-hachi": {
+      "sub": {
+        "12": {
+          "videoId": "odGW_57msEU",
+          "channel": "Ani-One Asia",
+          "title": "《歡迎光臨遊之家！from Yu-hachi》#12 (繁中字幕 | 日語原聲)【Ani-One Asia】",
+          "published": "2026-12-25T07:00:07+00:00"
+        }
+      }
+    },
+    "meet-with": {
+      "sub": {
+        "12": {
+          "videoId": "GtrZr3RRkVM",
+          "channel": "Ani-One Asia",
+          "title": "《鐵旅！meet with 鐵道少女》#12 (繁中字幕 | 日語原聲)【Ani-One Asia】",
+          "published": "2026-12-24T16:00:07+00:00"
+        }
+      }
+    }
+  }
 }
