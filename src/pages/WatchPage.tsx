@@ -96,7 +96,7 @@ export const WatchPage: React.FC = () => {
     });
   }, [detail, epNum, lang]);
 
-  const embedSrc = detail ? getTrailerEmbedUrl(detail.trailer, false, false) : null;
+  const embedSrc = detail ? getTrailerEmbedUrl(detail.trailer, true, false) : null;
   const totalEpisodes = Math.max(
     detail?.episodes || 0,
     detail?.nextAiringEpisode ? detail.nextAiringEpisode.episode - 1 : 0,
