@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-30T05:39:46.188Z",
+  "updatedAt": "2026-12-30T13:54:32.003Z",
   "channels": [
     {
       "name": "Muse India",
@@ -150,6 +150,12 @@
           "channel": "Muse Asia",
           "title": "A Certain Scientific Railgun S - Episode 17 (S2E17) [English Sub]",
           "published": "2026-12-29T13:00:21+00:00"
+        },
+        "18": {
+          "videoId": "_ayo7WKEnjc",
+          "channel": "Muse Asia",
+          "title": "A Certain Scientific Railgun S - Episode 18 (S2E18) [English Sub]",
+          "published": "2026-12-30T13:00:10+00:00"
         }
       }
     },
@@ -160,6 +166,12 @@
           "channel": "Muse Asia",
           "title": "Lapis Re：LiGHTs - Episode 04 [English Sub]",
           "published": "2026-12-29T12:00:13+00:00"
+        },
+        "5": {
+          "videoId": "SJWvI3CszWE",
+          "channel": "Muse Asia",
+          "title": "Lapis Re：LiGHTs - Episode 05 [English Sub]",
+          "published": "2026-12-30T12:00:06+00:00"
         }
       }
     },
@@ -170,6 +182,12 @@
           "channel": "Muse Asia",
           "title": "Crayon Shinchan (TV Series) - Episode 879 [English Sub]",
           "published": "2026-12-29T11:30:15+00:00"
+        },
+        "880": {
+          "videoId": "633Z2dgoKvs",
+          "channel": "Muse Asia",
+          "title": "Crayon Shinchan (TV Series) - Episode 880 [English Sub]",
+          "published": "2026-12-30T11:30:07+00:00"
         }
       }
     },
@@ -200,6 +218,60 @@
           "channel": "Ani-One Asia",
           "title": "《鐵旅！meet with 鐵道少女》#12 (繁中字幕 | 日語原聲)【Ani-One Asia】",
           "published": "2026-12-24T16:00:07+00:00"
+        }
+      }
+    },
+    "the-detective-is-already-dead-season-2": {
+      "hindi": {
+        "12": {
+          "videoId": "d5A9Lii5vTw",
+          "channel": "Muse India",
+          "title": "《The Detective Is Already Dead Season 2》 - Preview of Episode 12",
+          "published": "2026-12-30T09:29:57+00:00"
+        },
+        "13": {
+          "videoId": "MjzvU4a80G4",
+          "channel": "Muse India",
+          "title": "《The Detective Is Already Dead Season 2》 - Preview of Episode 13",
+          "published": "2026-12-30T09:30:06+00:00"
+        }
+      },
+      "sub": {
+        "13": {
+          "videoId": "Q6mBimt1DPw",
+          "channel": "Muse Asia",
+          "title": "《The Detective Is Already Dead Season 2》 - Preview of Episode 13",
+          "published": "2026-12-30T09:30:03+00:00"
+        }
+      }
+    },
+    "my-hero-academia-episode-82-ani-one-india": {
+      "sub": {
+        "82": {
+          "videoId": "cNmmEBWED2U",
+          "channel": "Ani-One India",
+          "title": "⟪MY HERO ACADEMIA⟫ Episode-82 (EN Sub / JP Dub)【Ani-One India】",
+          "published": "2026-12-30T12:27:57+00:00"
+        }
+      }
+    },
+    "my-hero-academia-episode-81-ani-one-india": {
+      "sub": {
+        "81": {
+          "videoId": "y96gvym4uy4",
+          "channel": "Ani-One India",
+          "title": "⟪MY HERO ACADEMIA⟫ Episode-81 (EN Sub / JP Dub)【Ani-One India】",
+          "published": "2026-12-30T07:00:06+00:00"
+        }
+      }
+    },
+    "firefly-wedding": {
+      "sub": {
+        "12": {
+          "videoId": "T_JsHpO_r74",
+          "channel": "Muse Asia",
+          "title": "《Firefly Wedding》 - Preview of Episode 12",
+          "published": "2026-12-30T04:15:14+00:00"
         }
       }
     }
