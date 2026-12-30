@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-30T13:54:32.003Z",
+  "updatedAt": "2026-12-30T23:25:32.737Z",
   "channels": [
     {
       "name": "Muse India",
@@ -38,6 +38,12 @@
           "channel": "Muse India",
           "title": "[Tamil Dub] HUNTER×HUNTER - Episode 017 | Muse IN",
           "published": "2026-12-29T16:00:09+00:00"
+        },
+        "18": {
+          "videoId": "7gtiw1hZ4pM",
+          "channel": "Muse India",
+          "title": "[Tamil Dub] HUNTER×HUNTER - Episode 018 | Muse IN",
+          "published": "2026-12-30T16:00:10+00:00"
         }
       }
     },
@@ -48,6 +54,12 @@
           "channel": "Muse India",
           "title": "[Hindi Dub] BLACK TORCH - Episode 01 | Muse IN",
           "published": "2026-12-29T15:00:07+00:00"
+        },
+        "2": {
+          "videoId": "EeS7e7LdCq8",
+          "channel": "Muse India",
+          "title": "[Hindi Dub] BLACK TORCH - Episode 02 | Muse IN",
+          "published": "2026-12-30T15:00:11+00:00"
         }
       }
     },
@@ -64,6 +76,12 @@
           "channel": "Muse India",
           "title": "[Hindi Dub] Rent-A-Girlfriend - Episode 13 | Muse IN",
           "published": "2026-12-29T15:00:06+00:00"
+        },
+        "14": {
+          "videoId": "l_29C2hts8o",
+          "channel": "Muse India",
+          "title": "[Hindi Dub] Rent-A-Girlfriend - Episode 14 | Muse IN",
+          "published": "2026-12-30T15:00:10+00:00"
         }
       }
     },
@@ -272,6 +290,16 @@
           "channel": "Muse Asia",
           "title": "《Firefly Wedding》 - Preview of Episode 12",
           "published": "2026-12-30T04:15:14+00:00"
+        }
+      }
+    },
+    "no-guns-life": {
+      "hindi": {
+        "1": {
+          "videoId": "hoSlDkvOt7E",
+          "channel": "Muse India",
+          "title": "NO GUNS LIFE - Episode 01 [EN Sub] | Muse IN",
+          "published": "2026-12-30T14:30:10+00:00"
         }
       }
     }
