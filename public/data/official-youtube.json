@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-31T14:07:43.439Z",
+  "updatedAt": "2026-12-31T23:17:42.894Z",
   "channels": [
     {
       "name": "Muse India",
@@ -44,6 +44,12 @@
           "channel": "Muse India",
           "title": "[Tamil Dub] HUNTER×HUNTER - Episode 018 | Muse IN",
           "published": "2026-12-30T16:00:10+00:00"
+        },
+        "19": {
+          "videoId": "qLpBKiZGohM",
+          "channel": "Muse India",
+          "title": "[Tamil Dub] HUNTER×HUNTER - Episode 019 | Muse IN",
+          "published": "2026-12-31T16:00:11+00:00"
         }
       }
     },
@@ -60,6 +66,12 @@
           "channel": "Muse India",
           "title": "[Hindi Dub] BLACK TORCH - Episode 02 | Muse IN",
           "published": "2026-12-30T15:00:11+00:00"
+        },
+        "3": {
+          "videoId": "nef4Wet1bbI",
+          "channel": "Muse India",
+          "title": "[Hindi Dub] BLACK TORCH - Episode 03 | Muse IN",
+          "published": "2026-12-31T15:00:09+00:00"
         }
       }
     },
@@ -82,6 +94,12 @@
           "channel": "Muse India",
           "title": "[Hindi Dub] Rent-A-Girlfriend - Episode 14 | Muse IN",
           "published": "2026-12-30T15:00:10+00:00"
+        },
+        "15": {
+          "videoId": "SHFdxuaYIz8",
+          "channel": "Muse India",
+          "title": "[Hindi Dub] Rent-A-Girlfriend - Episode 15 | Muse IN",
+          "published": "2026-12-31T15:00:10+00:00"
         }
       }
     },
@@ -266,10 +284,10 @@
           "published": "2026-12-30T09:29:57+00:00"
         },
         "13": {
-          "videoId": "MjzvU4a80G4",
+          "videoId": "8p2qz_qGE6s",
           "channel": "Muse India",
-          "title": "《The Detective Is Already Dead Season 2》 - Preview of Episode 13",
-          "published": "2026-12-30T09:30:06+00:00"
+          "title": "The Detective Is Already Dead Season 2 - Episode 13 [EN Sub] | Muse IN",
+          "published": "2026-12-30T13:30:06+00:00"
         }
       },
       "sub": {
@@ -318,6 +336,22 @@
           "channel": "Muse India",
           "title": "NO GUNS LIFE - Episode 01 [EN Sub] | Muse IN",
           "published": "2026-12-30T14:30:10+00:00"
+        },
+        "3": {
+          "videoId": "2HB6ZwV7_nY",
+          "channel": "Muse India",
+          "title": "NO GUNS LIFE - Episode 03 [EN Sub] | Muse IN",
+          "published": "2026-12-31T14:30:11+00:00"
+        }
+      }
+    },
+    "my-hero-academia-episode-83-ani-one-india": {
+      "sub": {
+        "83": {
+          "videoId": "1cRfgCoXZCE",
+          "channel": "Ani-One India",
+          "title": "⟪MY HERO ACADEMIA⟫ Episode-83 (EN Sub / JP Dub)【Ani-One India】",
+          "published": "2026-12-30T12:31:22+00:00"
         }
       }
     }
