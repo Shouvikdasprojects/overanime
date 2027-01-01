@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2027-01-01T05:59:49.212Z",
+  "updatedAt": "2027-01-01T14:51:16.780Z",
   "channels": [
     {
       "name": "Muse India",
@@ -198,6 +198,12 @@
           "channel": "Muse Asia",
           "title": "A Certain Scientific Railgun S - Episode 19 (S2E19) [English Sub]",
           "published": "2026-12-31T13:00:10+00:00"
+        },
+        "20": {
+          "videoId": "Kfgxf3EOFFQ",
+          "channel": "Muse Asia",
+          "title": "A Certain Scientific Railgun S - Episode 20 (S2E20) [English Sub]",
+          "published": "2027-01-01T13:00:07+00:00"
         }
       }
     },
@@ -220,6 +226,12 @@
           "channel": "Muse Asia",
           "title": "Lapis Re：LiGHTs - Episode 06 [English Sub]",
           "published": "2026-12-31T12:00:07+00:00"
+        },
+        "7": {
+          "videoId": "eA0Gaup5zvY",
+          "channel": "Muse Asia",
+          "title": "Lapis Re：LiGHTs - Episode 07 [English Sub]",
+          "published": "2027-01-01T12:00:17+00:00"
         }
       }
     },
@@ -242,6 +254,12 @@
           "channel": "Muse Asia",
           "title": "Crayon Shinchan (TV Series) - Episode 881 [English Sub]",
           "published": "2026-12-31T11:30:07+00:00"
+        },
+        "882": {
+          "videoId": "POY17EfWax0",
+          "channel": "Muse Asia",
+          "title": "Crayon Shinchan (TV Series) - Episode 882 [English Sub]",
+          "published": "2027-01-01T11:30:13+00:00"
         }
       }
     },
@@ -342,6 +360,12 @@
           "channel": "Muse India",
           "title": "NO GUNS LIFE - Episode 03 [EN Sub] | Muse IN",
           "published": "2026-12-31T14:30:11+00:00"
+        },
+        "4": {
+          "videoId": "ktyeC7VVvIM",
+          "channel": "Muse India",
+          "title": "NO GUNS LIFE - Episode 04 [EN Sub] | Muse IN",
+          "published": "2027-01-01T14:30:07+00:00"
         }
       }
     },
@@ -351,7 +375,17 @@
           "videoId": "1cRfgCoXZCE",
           "channel": "Ani-One India",
           "title": "⟪MY HERO ACADEMIA⟫ Episode-83 (EN Sub / JP Dub)【Ani-One India】",
-          "published": "2026-12-30T12:31:22+00:00"
+          "published": "2027-01-01T07:00:09+00:00"
+        }
+      }
+    },
+    "sasaki-and-peeps": {
+      "hindi": {
+        "21": {
+          "videoId": "f6mdZMrT7h4",
+          "channel": "Muse India",
+          "title": "Sasaki and Peeps - Episode 21 (S2E09) [EN Sub] | Muse IN",
+          "published": "2027-01-01T13:00:09+00:00"
         }
       }
     }
