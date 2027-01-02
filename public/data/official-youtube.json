@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2027-01-02T05:30:14.610Z",
+  "updatedAt": "2027-01-02T13:17:59.345Z",
   "channels": [
     {
       "name": "Muse India",
@@ -222,6 +222,12 @@
           "channel": "Muse Asia",
           "title": "A Certain Scientific Railgun S - Episode 20 (S2E20) [English Sub]",
           "published": "2027-01-01T13:00:07+00:00"
+        },
+        "21": {
+          "videoId": "BfGI6zac-Jc",
+          "channel": "Muse Asia",
+          "title": "A Certain Scientific Railgun S - Episode 21 (S2E21) [English Sub]",
+          "published": "2027-01-02T13:00:10+00:00"
         }
       }
     },
@@ -250,6 +256,12 @@
           "channel": "Muse Asia",
           "title": "Lapis Re：LiGHTs - Episode 07 [English Sub]",
           "published": "2027-01-01T12:00:17+00:00"
+        },
+        "8": {
+          "videoId": "kNNnBLWjILI",
+          "channel": "Muse Asia",
+          "title": "Lapis Re：LiGHTs - Episode 08 [English Sub]",
+          "published": "2027-01-02T12:00:06+00:00"
         }
       }
     },
@@ -278,6 +290,12 @@
           "channel": "Muse Asia",
           "title": "Crayon Shinchan (TV Series) - Episode 882 [English Sub]",
           "published": "2027-01-01T11:30:13+00:00"
+        },
+        "883": {
+          "videoId": "MBe-9sN0kXQ",
+          "channel": "Muse Asia",
+          "title": "Crayon Shinchan (TV Series) - Episode 883 [English Sub]",
+          "published": "2027-01-02T11:30:07+00:00"
         }
       }
     },
@@ -419,7 +437,7 @@
           "videoId": "OSBpPkVusUc",
           "channel": "Ani-One India",
           "title": "⟪MY HERO ACADEMIA⟫ Episode-84 (EN Sub / JP Dub)【Ani-One India】",
-          "published": "2027-01-01T22:12:32+00:00"
+          "published": "2027-01-02T07:00:10+00:00"
         }
       }
     }
